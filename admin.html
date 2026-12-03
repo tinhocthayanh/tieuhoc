@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Trị IC3 Spark Tiểu Học</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/admin.css">
+</head>
+<body>
+
+  <!-- ==================== MÀN HÌNH ĐĂNG NHẬP QUẢN TRỊ ==================== -->
+  <div id="adminAuthOverlay" class="auth-overlay" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="auth-card">
+      <div class="auth-icon" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h1 id="authTitle">Quản Trị IC3 Spark</h1>
+      <p class="auth-sub">Nhập mã quản trị giáo viên để mở bảng điều khiển</p>
+
+      <form id="adminAuthForm" class="auth-form" autocomplete="off">
+        <div class="field-group">
+          <label for="adminPinInput">Mã quản trị</label>
+          <div class="pin-input-wrap">
+            <input type="password" id="adminPinInput" placeholder="Nhập mã quản trị..." autocomplete="current-password" required>
+            <button type="button" id="btnTogglePin" class="icon-ghost-btn" aria-label="Hiện mật khẩu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div id="adminAuthError" class="field-error" role="alert" aria-live="polite"></div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="btnAdminLogin">
+          <span>Đăng nhập quản trị</span>
+        </button>
+      </form>
+
+      <div class="auth-footer">
+        <span class="auth-hint" id="adminAuthHint">Mặc định: <code>admin123</code> (có thể đổi trong Quản trị)</span>
+        <a href="index.html" class="auth-back-link">Quay lại trang học sinh</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ỨNG DỤNG QUẢN TRỊ ==================== -->
+  <div id="adminApp" class="admin-shell hidden">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop hidden" aria-hidden="true"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="adminSidebar" class="sidebar" aria-label="Điều hướng quản trị">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </div>
+        <div>
+          <div class="brand-name">IC3 Spark Admin</div>
+          <div class="brand-tag">Tin Học Tiểu Học</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" role="tablist" aria-label="Các phân hệ quản trị">
+        <button type="button" class="nav-item active" data-tab="reports" role="tab" aria-selected="true" aria-controls="panel-reports">
+          <span class="nav-icon" data-icon="bar-chart"></span>
+          <span class="nav-label">Báo cáo theo lớp</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="students" role="tab" aria-selected="false" aria-controls="panel-students">
+          <span class="nav-icon" data-icon="users"></span>
+          <span class="nav-label">Quản lý học sinh</span>
+          <span class="nav-count" id="navStudentCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="questions" role="tab" aria-selected="false" aria-controls="panel-questions">
+          <span class="nav-icon" data-icon="book-open"></span>
+          <span class="nav-label">Quản lý bộ câu hỏi</span>
+          <span class="nav-count" id="navLessonCount">12</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="nav-item subtle" id="btnOpenChangePassword">
+          <span class="nav-icon" data-icon="lock"></span>
+          <span class="nav-label">Đổi mật khẩu</span>
+        </button>
+        <button type="button" class="nav-item subtle" id="btnOpenSettings">
+          <span class="nav-icon" data-icon="settings"></span>
+          <span class="nav-label">Cài đặt kết nối</span>
+        </button>
+        <a href="index.html" class="nav-item subtle">
+          <span class="nav-icon" data-icon="external-link"></span>
+          <span class="nav-label">Trang học sinh</span>
+        </a>
+        <button type="button" class="nav-item subtle danger-text" id="btnAdminLogout">
+          <span class="nav-icon" data-icon="log-out"></span>
+          <span class="nav-label">Đăng xuất</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN AREA -->
+    <div class="admin-main">
+      <!-- TOPBAR -->
+      <header class="topbar no-print">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn mobile-only" id="btnToggleSidebar" aria-label="Mở menu">
+            <span data-icon="menu"></span>
+          </button>
+          <div>
+            <h1 id="topbarTitle" class="topbar-title">Báo cáo theo danh sách lớp</h1>
+            <p id="topbarSubtitle" class="topbar-sub">Theo dõi điểm số cố định theo Tên (A→Z) và học sinh chưa hoàn thành</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="globalSyncBadge" class="sync-pill clean">
+            <span class="sync-dot"></span>
+            <span id="globalSyncText">Đã kết nối dữ liệu dự án</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- CONTENT PANELS -->
+      <main class="admin-content">
+
+        <!-- ==================== TAB 1: BÁO CÁO THEO LỚP ==================== -->
+        <section id="panel-reports" class="tab-panel active" role="tabpanel">
+          <!-- Nguồn dữ liệu điểm -->
+          <div class="card data-source-bar no-print">
+            <div class="source-left">
+              <div class="source-title">
+                <span data-icon="layers"></span>
+                <strong>Nguồn dữ liệu điểm & phiên làm bài</strong>
+              </div>
+              <div id="reportSourceMeta" class="source-meta">
+                Đang đọc dữ liệu cục bộ (lịch sử nộp + phiên đang làm dở)
+              </div>
+            </div>
+            <div class="source-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnSyncGoogleSheet">
+                <span data-icon="refresh"></span>
+                <span>Đồng bộ Google Sheets</span>
+              </button>
+              <label class="btn btn-secondary btn-sm file-upload-btn" for="reportCsvFileInput">
+                <span data-icon="upload"></span>
+                <span>Nhập CSV điểm</span>
+                <input type="file" id="reportCsvFileInput" accept=".csv,.txt" hidden>
+              </label>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnClearImportedScores" title="Xóa bản điểm đã nhập/đồng bộ">
+                <span data-icon="trash"></span>
+                <span>Xóa bản nhập</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Bộ lọc báo cáo -->
+          <div class="card filter-card no-print">
+            <div class="filter-grid reports-filter-grid">
+              <div class="field-group">
+                <label for="repSchool">Trường</label>
+                <select id="repSchool"></select>
+              </div>
+              <div class="field-group">
+                <label for="repClass">Lớp</label>
+                <select id="repClass"></select>
+              </div>
+              <div class="field-group">
+                <label for="repLesson">Bài học / Đề</label>
+                <select id="repLesson"></select>
+              </div>
+              <div class="field-group">
+                <label for="repMode">Phiên làm bài</label>
+                <select id="repMode">
+                  <option value="all">Tất cả (Kiểm tra & Luyện tập)</option>
+                  <option value="testing">Kiểm tra (Testing)</option>
+                  <option value="training">Luyện tập (Training)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="repDateRange">Thời gian</label>
+                <select id="repDateRange">
+                  <option value="all">Tất cả thời gian</option>
+                  <option value="today">Hôm nay</option>
+                  <option value="7days">7 ngày gần đây</option>
+                  <option value="custom">Chọn ngày cụ thể</option>
+                </select>
+              </div>
+              <div class="field-group hidden" id="repCustomDateWrap">
+                <label for="repCustomDate">Ngày cụ thể</label>
+                <input type="date" id="repCustomDate">
+              </div>
+              <div class="field-group">
+                <label for="repScorePolicy">Tính điểm nhiều lần nộp</label>
+                <select id="repScorePolicy">
+                  <option value="highest">Điểm cao nhất</option>
+                  <option value="latest">Lần nộp mới nhất</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tiêu đề chỉ hiển thị khi in -->
+          <div class="print-only print-report-header">
+            <h2 id="printReportTitle">BÁO CÁO KẾT QUẢ HỌC TẬP THEO LỚP</h2>
+            <p id="printReportMeta"></p>
+          </div>
+
+          <!-- Thẻ thống kê KPI -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Sĩ số lớp</div>
+                <span class="kpi-icon-chip" data-icon="users"></span>
+              </div>
+              <div class="kpi-value" id="kpiTotal">0</div>
+              <div class="kpi-foot" id="kpiClassLabel">Chưa chọn lớp</div>
+            </div>
+            <div class="kpi-card kpi-success">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Đã hoàn thành</div>
+                <span class="kpi-icon-chip success" data-icon="check-circle"></span>
+              </div>
+              <div class="kpi-value" id="kpiCompleted">0</div>
+              <div class="kpi-foot" id="kpiCompletedPct">0% sĩ số</div>
+            </div>
+            <div class="kpi-card kpi-danger">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Chưa hoàn thành</div>
+                <span class="kpi-icon-chip danger" data-icon="alert-circle"></span>
+              </div>
+              <div class="kpi-value" id="kpiIncomplete">0</div>
+              <div class="kpi-foot" id="kpiInProgressNote">0 đang làm dở</div>
+            </div>
+            <div class="kpi-card kpi-primary">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Điểm trung bình</div>
+                <span class="kpi-icon-chip primary" data-icon="trophy"></span>
+              </div>
+              <div class="kpi-value" id="kpiAvgScore">—</div>
+              <div class="kpi-foot" id="kpiAvgMeta">Tính trên học sinh đã nộp</div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ trực quan phân tích lớp -->
+          <div class="charts-grid-2">
+            <div class="card chart-card">
+              <div class="chart-card-head">
+                <div>
+                  <h3 class="chart-title">Tỷ lệ hoàn thành lớp</h3>
+                  <p class="chart-sub">Nhấn vào từng nhóm để lọc nhanh danh sách bên dưới</p>
+                </div>
+                <span class="chart-badge" id="chartDonutBadge">0%</span>
+              </div>
+              <div id="chartCompletionDonut" class="chart-body donut-layout"></div>
+            </div>
+
+            <div class="card chart-card">
+              <div class="chart-card-head">
+                <div>
+                  <h3 class="chart-title">Phổ điểm học sinh đã nộp</h3>
+                  <p class="chart-sub">Phân bố theo 5 mức đánh giá kết quả bài làm</p>
+                </div>
+                <span class="chart-badge primary" id="chartDistBadge">0 lượt</span>
+              </div>
+              <div id="chartScoreDistribution" class="chart-body"></div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ so sánh tiến độ tất cả các lớp -->
+          <div class="card chart-card no-print">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title">Tổng quan hoàn thành giữa các lớp</h3>
+                <p class="chart-sub">So sánh nhanh tỷ lệ hoàn thành theo bộ lọc bài/phiên đang chọn — nhấn vào cột lớp để xem chi tiết</p>
+              </div>
+              <span class="chart-badge" id="chartClassesBadge">0 lớp</span>
+            </div>
+            <div id="chartClassComparison" class="chart-body"></div>
+          </div>
+
+          <!-- Bảng báo cáo lớp cố định theo tên -->
+          <div class="card table-card">
+            <div class="table-toolbar no-print">
+              <div class="status-pills" role="group" aria-label="Lọc theo trạng thái hoàn thành">
+                <button type="button" class="pill-btn active" data-rep-status="all">Tất cả <span id="pillCountAll">0</span></button>
+                <button type="button" class="pill-btn pill-success" data-rep-status="completed">Đã hoàn thành <span id="pillCountDone">0</span></button>
+                <button type="button" class="pill-btn pill-warning" data-rep-status="in_progress">Đang làm dở <span id="pillCountDoing">0</span></button>
+                <button type="button" class="pill-btn pill-danger" data-rep-status="not_started">Chưa hoàn thành <span id="pillCountMiss">0</span></button>
+              </div>
+              <div class="toolbar-actions">
+                <span class="sort-lock-badge" title="Thứ tự luôn cố định theo chữ cái đầu của Tên (từ cuối trong họ tên)">
+                  <span data-icon="lock"></span>
+                  <span>Cố định theo Tên (A→Z)</span>
+                </span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnCopyIncomplete">
+                  <span data-icon="copy"></span>
+                  <span>Chép DS chưa xong</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnExportReportCsv">
+                  <span data-icon="download"></span>
+                  <span>Xuất Excel (CSV)</span>
+                </button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnPrintReport">
+                  <span data-icon="printer"></span>
+                  <span>In báo cáo</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table report-table">
+                <thead>
+                  <tr>
+                    <th class="col-stt">STT</th>
+                    <th>Họ và tên đệm</th>
+                    <th>Tên (A→Z)</th>
+                    <th>Trạng thái</th>
+                    <th class="col-num">Điểm</th>
+                    <th class="col-pct">Tỷ lệ</th>
+                    <th class="col-num">Lần nộp</th>
+                    <th>Bài / Thời gian</th>
+                  </tr>
+                </thead>
+                <tbody id="reportTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: QUẢN LÝ HỌC SINH ==================== -->
+        <section id="panel-students" class="tab-panel" role="tabpanel">
+          <div class="card sync-banner no-print" id="studentsSyncBanner">
+            <div class="sync-banner-info">
+              <strong id="studentsSyncTitle">Đang sử dụng danh sách từ data/students.csv</strong>
+              <span id="studentsSyncDesc">Mọi chỉnh sửa sẽ áp dụng ngay trên trình duyệt này. Bấm "Xuất students.csv" để lưu vĩnh viễn vào thư mục data/.</span>
+            </div>
+            <div class="sync-banner-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddStudent">
+                <span data-icon="plus"></span>
+                <span>Thêm học sinh</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkImportStudents">
+                <span data-icon="upload"></span>
+                <span>Nhập hàng loạt</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStudentsCsv">
+                <span data-icon="download"></span>
+                <span>Lưu / Xuất students.csv</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRevertStudents">
+                <span data-icon="refresh"></span>
+                <span>Khôi phục file gốc</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-grid kpi-grid-3">
+            <div class="kpi-card">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Tổng học sinh</div>
+                <span class="kpi-icon-chip" data-icon="users"></span>
+              </div>
+              <div class="kpi-value" id="stuKpiTotal">0</div>
+              <div class="kpi-foot">Trong toàn bộ danh sách</div>
+            </div>
+            <div class="kpi-card kpi-primary">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Số lớp</div>
+                <span class="kpi-icon-chip primary" data-icon="school"></span>
+              </div>
+              <div class="kpi-value" id="stuKpiClasses">0</div>
+              <div class="kpi-foot" id="stuKpiSchools">0 trường</div>
+            </div>
+            <div class="kpi-card kpi-success">
+              <div class="kpi-head-row">
+                <div class="kpi-label">Đang hiển thị</div>
+                <span class="kpi-icon-chip success" data-icon="list-checks"></span>
+              </div>
+              <div class="kpi-value" id="stuKpiFiltered">0</div>
+              <div class="kpi-foot">Sắp xếp theo Tên (A→Z)</div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ sĩ số theo từng lớp -->
+          <div class="card chart-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title">Biểu đồ sĩ số theo lớp</h3>
+                <p class="chart-sub">Nhấn vào cột lớp bất kỳ để lọc nhanh danh sách học sinh của lớp đó</p>
+              </div>
+              <span class="chart-badge primary" id="chartStudentsClassBadge">0 lớp</span>
+            </div>
+            <div id="chartStudentsByClass" class="chart-body"></div>
+          </div>
+
+          <div class="card table-card">
+            <div class="table-toolbar">
+              <div class="search-filter-row">
+                <div class="search-box">
+                  <span class="search-icon" data-icon="search"></span>
+                  <input type="search" id="stuSearchInput" placeholder="Tìm theo tên học sinh...">
+                </div>
+                <select id="stuFilterSchool" aria-label="Lọc theo trường"></select>
+                <select id="stuFilterClass" aria-label="Lọc theo lớp"></select>
+              </div>
+              <div class="toolbar-actions">
+                <button type="button" class="btn btn-danger btn-sm hidden" id="btnBulkDeleteStudents">
+                  <span data-icon="trash"></span>
+                  <span id="bulkDeleteCount">Xóa đã chọn (0)</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table students-table">
+                <thead>
+                  <tr>
+                    <th class="col-check"><input type="checkbox" id="stuSelectAll" aria-label="Chọn tất cả học sinh đang hiển thị"></th>
+                    <th class="col-stt">STT</th>
+                    <th>Họ và tên đệm</th>
+                    <th>Tên</th>
+                    <th>Lớp</th>
+                    <th>Trường</th>
+                    <th class="col-actions">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: QUẢN LÝ BỘ CÂU HỎI ==================== -->
+        <section id="panel-questions" class="tab-panel" role="tabpanel">
+          <div class="card sync-banner">
+            <div class="sync-banner-info">
+              <strong id="lessonSyncTitle">Chọn bộ đề để quản lý câu hỏi & đáp án</strong>
+              <span id="lessonSyncDesc">Chỉnh sửa áp dụng ngay khi mở bài làm trên trình duyệt này; bấm "Lưu / Xuất file .js" để cập nhật vĩnh viễn vào thư mục data/.</span>
+            </div>
+            <div class="sync-banner-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btnCreateLesson">
+                <span data-icon="plus"></span>
+                <span>Tạo bộ đề mới</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddQuestion">
+                <span data-icon="plus"></span>
+                <span>Thêm câu hỏi</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnBulkPasteQuestions">
+                <span data-icon="upload"></span>
+                <span>Dán cả bộ đề (.js)</span>
+              </button>
+              <a href="quiz.html?lesson=lv1_ot1&mode=training" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" id="btnPreviewLesson">
+                <span data-icon="external-link"></span>
+                <span>Xem thử bài học</span>
+              </a>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportLessonJs">
+                <span data-icon="download"></span>
+                <span id="btnExportLessonLabel">Lưu / Xuất file .js</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btnExportManifestJs" title="Xuất tệp data/lessons-manifest.js đã cập nhật các bộ đề mới">
+                <span data-icon="file-text"></span>
+                <span>Xuất manifest.js</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRevertLesson">
+                <span data-icon="refresh"></span>
+                <span>Khôi phục bản gốc</span>
+              </button>
+              <button type="button" class="btn btn-danger btn-sm hidden" id="btnDeleteCustomLesson">
+                <span data-icon="trash"></span>
+                <span>Xóa bộ đề</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Chọn bài + Thông tin bộ đề -->
+          <div class="card lesson-meta-card">
+            <div class="lesson-meta-grid">
+              <div class="field-group">
+                <label for="qbLessonSelect">Chọn bộ đề</label>
+                <select id="qbLessonSelect"></select>
+              </div>
+              <div class="field-group">
+                <label for="qbTitleTraining">Tiêu đề Training</label>
+                <input type="text" id="qbTitleTraining" placeholder="VD: LV1 TRAINING 01">
+              </div>
+              <div class="field-group">
+                <label for="qbTitleTesting">Tiêu đề Testing</label>
+                <input type="text" id="qbTitleTesting" placeholder="VD: LV1 TESTING 01">
+              </div>
+              <div class="field-group">
+                <label for="qbTotalMinutes">Thời gian (phút)</label>
+                <input type="number" id="qbTotalMinutes" min="1" max="180" value="50">
+              </div>
+              <div class="field-group meta-save-wrap">
+                <label>&nbsp;</label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSaveLessonMeta">
+                  <span data-icon="save"></span>
+                  <span>Lưu thông tin đề</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Biểu đồ cơ cấu dạng câu hỏi -->
+          <div class="card chart-card">
+            <div class="chart-card-head">
+              <div>
+                <h3 class="chart-title">Cơ cấu dạng câu hỏi của bộ đề</h3>
+                <p class="chart-sub">Nhấn vào một dạng câu hỏi để lọc nhanh danh sách câu hỏi bên dưới</p>
+              </div>
+              <span class="chart-badge primary" id="chartQuestionTypesBadge">0 câu</span>
+            </div>
+            <div id="chartQuestionTypes" class="chart-body"></div>
+          </div>
+
+          <!-- Danh sách câu hỏi -->
+          <div class="card table-card">
+            <div class="table-toolbar">
+              <div class="search-filter-row">
+                <div class="search-box">
+                  <span class="search-icon" data-icon="search"></span>
+                  <input type="search" id="qbSearchInput" placeholder="Tìm nội dung câu hỏi hoặc số câu...">
+                </div>
+                <select id="qbFilterType" aria-label="Lọc theo loại câu hỏi">
+                  <option value="all">Tất cả dạng câu hỏi</option>
+                  <option value="single">Chọn 1 đáp án (single)</option>
+                  <option value="multiple">Chọn nhiều đáp án (multiple)</option>
+                  <option value="tf">Đúng / Sai (tf)</option>
+                  <option value="group_tf">Bảng Đúng / Sai (group_tf)</option>
+                  <option value="match">Kéo thả ghép nối (match)</option>
+                  <option value="position">Chọn vị trí ảnh (position)</option>
+                </select>
+              </div>
+              <div class="toolbar-actions">
+                <span class="count-chip" id="qbCountLabel">0 câu hỏi</span>
+              </div>
+            </div>
+
+            <div id="questionListContainer" class="question-cards-list"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA HỌC SINH ==================== -->
+  <div id="studentModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="studentModalTitle">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <h2 id="studentModalTitle">Thêm học sinh mới</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="studentModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <form id="studentForm" class="modal-body" autocomplete="off">
+        <input type="hidden" id="stuEditIndex" value="-1">
+        <div class="field-group">
+          <label for="stuFormName">Họ và tên học sinh <span class="req">*</span></label>
+          <input type="text" id="stuFormName" placeholder="VD: Nguyễn Văn An" required>
+        </div>
+        <div class="field-group">
+          <label for="stuFormClass">Lớp <span class="req">*</span></label>
+          <input type="text" id="stuFormClass" list="classDatalist" placeholder="VD: 3/1" required>
+          <datalist id="classDatalist"></datalist>
+        </div>
+        <div class="field-group">
+          <label for="stuFormSchool">Trường <span class="req">*</span></label>
+          <input type="text" id="stuFormSchool" list="schoolDatalist" placeholder="VD: TH Hoàng Minh Đạo" required>
+          <datalist id="schoolDatalist"></datalist>
+        </div>
+        <div id="stuFormError" class="field-error" role="alert"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="studentModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitStudent">Lưu học sinh</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL NHẬP HÀNG LOẠT HỌC SINH ==================== -->
+  <div id="bulkImportModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bulkImportTitle">
+    <div class="modal-box modal-md">
+      <div class="modal-head">
+        <h2 id="bulkImportTitle">Nhập nhanh danh sách học sinh</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="bulkImportModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">Dán danh sách mỗi học sinh 1 dòng theo định dạng <code>Họ và tên, Lớp, Trường</code> hoặc tải file CSV:</p>
+        <div class="field-group">
+          <label class="btn btn-secondary btn-sm file-upload-btn" for="bulkCsvFileInput">
+            <span data-icon="upload"></span>
+            <span>Chọn file students.csv</span>
+            <input type="file" id="bulkCsvFileInput" accept=".csv,.txt" hidden>
+          </label>
+        </div>
+        <div class="field-group">
+          <label for="bulkStudentsText">Nội dung danh sách</label>
+          <textarea id="bulkStudentsText" rows="7" placeholder="Nguyễn Văn An, 3/1, TH Hoàng Minh Đạo&#10;Trần Thị Bình, 3/1, TH Hoàng Minh Đạo"></textarea>
+        </div>
+        <div class="field-group checkbox-inline">
+          <input type="checkbox" id="bulkReplaceMode">
+          <label for="bulkReplaceMode">Thay thế toàn bộ danh sách hiện tại (bỏ chọn để chỉ thêm mới)</label>
+        </div>
+        <div id="bulkImportError" class="field-error" role="alert"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="bulkImportModal">Hủy</button>
+          <button type="button" class="btn btn-primary" id="btnConfirmBulkImport">Nhập vào danh sách</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL TẠO BỘ ĐỀ MỚI ==================== -->
+  <div id="createLessonModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="createLessonTitle">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h2 id="createLessonTitle">Tạo bộ đề mới</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="createLessonModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <form id="createLessonForm" class="modal-body" autocomplete="off">
+        <div class="form-row-2">
+          <div class="field-group">
+            <label for="newLesLevel">Cấp độ <span class="req">*</span></label>
+            <select id="newLesLevel" required>
+              <option value="1">Cấp độ 1 (LV1)</option>
+              <option value="2">Cấp độ 2 (LV2)</option>
+              <option value="3">Cấp độ 3 (LV3)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="newLesCode">Mã bài (chữ & số, không dấu) <span class="req">*</span></label>
+            <input type="text" id="newLesCode" placeholder="VD: OT4, GM3, KT1" maxlength="16" required>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label for="newLesName">Tên hiển thị <span class="req">*</span></label>
+            <input type="text" id="newLesName" placeholder="VD: Ôn tập 4 hoặc Kiểm tra 1" required>
+          </div>
+          <div class="field-group">
+            <label for="newLesMinutes">Thời gian làm bài (phút)</label>
+            <input type="number" id="newLesMinutes" min="1" max="180" value="50" required>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label for="newLesTitleTr">Tiêu đề chế độ Training</label>
+            <input type="text" id="newLesTitleTr" placeholder="VD: LV1 OT4 TRAINING">
+          </div>
+          <div class="field-group">
+            <label for="newLesTitleTe">Tiêu đề chế độ Testing</label>
+            <input type="text" id="newLesTitleTe" placeholder="VD: LV1 OT4 TESTING">
+          </div>
+        </div>
+
+        <div id="newLesIdPreview" class="parse-preview-box valid">
+          <div>Mã định danh bộ đề: <strong id="newLesIdText">lv1_ot4</strong> • Tệp xuất: <code id="newLesFileText">data/lv1_ot4.js</code></div>
+          <div class="parse-preview-sub">Bộ đề mới sẽ tự động hiện trong trang chọn bài của cấp độ tương ứng, trang làm bài và Báo cáo theo lớp.</div>
+        </div>
+
+        <div class="field-group">
+          <label for="newLesInitialCode">Dán nhanh bộ câu hỏi định dạng lv1_ot1.js (tùy chọn — có thể để trống rồi thêm sau)</label>
+          <textarea id="newLesInitialCode" class="code-textarea" rows="4" spellcheck="false" placeholder="Có thể dán nguyên window.QUIZ_LESSON_DATA = { ... }; hoặc mảng questions: [...] vào đây ngay lúc tạo..."></textarea>
+        </div>
+
+        <div id="newLesCodePreview" class="parse-preview-box hidden" role="status" aria-live="polite"></div>
+        <div id="createLessonError" class="field-error" role="alert"></div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="createLessonModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnConfirmCreateLesson">
+            <span data-icon="check"></span>
+            <span>Tạo bộ đề</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DÁN NGUYÊN BỘ CÂU HỎI (.JS) ==================== -->
+  <div id="bulkQuestionsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="bulkQuestionsTitle">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h2 id="bulkQuestionsTitle">Dán nguyên bộ câu hỏi (định dạng lv1_ot1.js)</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="bulkQuestionsModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">
+          Hỗ trợ dán nguyên tệp <code>window.QUIZ_LESSON_DATA = { ... };</code> (giống <code>data/lv1_ot1.js</code>), mảng <code>questions: [ ... ]</code>, <code>const quizData = [ ... ];</code> hoặc JSON chuẩn (hỗ trợ comment <code>//</code>, biểu thức như <code>50 * 60</code>).
+        </p>
+
+        <div class="bulk-code-toolbar">
+          <label class="btn btn-secondary btn-xs file-upload-btn" for="bulkLessonJsFileInput">
+            <span data-icon="upload"></span>
+            <span>Tải tệp .js / .json</span>
+            <input type="file" id="bulkLessonJsFileInput" accept=".js,.json,.txt" hidden>
+          </label>
+          <button type="button" class="btn btn-secondary btn-xs" id="btnLoadCurrentLessonCode">
+            <span data-icon="copy"></span>
+            <span>Lấy mã bộ đề hiện tại</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnClearBulkQuestions">
+            <span data-icon="trash"></span>
+            <span>Xóa ô nhập</span>
+          </button>
+        </div>
+
+        <div class="field-group">
+          <label for="bulkQuestionsText">Mã bộ câu hỏi (JavaScript / JSON)</label>
+          <textarea id="bulkQuestionsText" class="code-textarea" rows="13" spellcheck="false" placeholder="window.QUIZ_LESSON_DATA = {&#10;  id: &quot;lv1_ot1&quot;,&#10;  title: { training: &quot;LV1 TRAINING 01&quot;, testing: &quot;LV1 TESTING 01&quot; },&#10;  totalTime: 50 * 60,&#10;  questions: [&#10;    { id: 1, type: &quot;single&quot;, question: &quot;...&quot;, options: [&quot;A&quot;, &quot;B&quot;], answer: 0 }&#10;  ]&#10;};"></textarea>
+        </div>
+
+        <div id="bulkQuestionsPreview" class="parse-preview-box hidden" role="status" aria-live="polite"></div>
+
+        <div class="bulk-options-col">
+          <div class="field-group checkbox-inline">
+            <input type="checkbox" id="bulkQReplaceMode" checked>
+            <label for="bulkQReplaceMode">Thay thế toàn bộ câu hỏi hiện tại của bộ đề (bỏ chọn để nối thêm vào cuối)</label>
+          </div>
+          <div class="field-group checkbox-inline" id="bulkQApplyMetaWrap">
+            <input type="checkbox" id="bulkQApplyMeta">
+            <label for="bulkQApplyMeta">Cập nhật luôn tiêu đề, mã file & thời gian từ mã dán (vẫn giữ nguyên mã bộ đề đang chọn)</label>
+          </div>
+        </div>
+
+        <div id="bulkQuestionsError" class="field-error" role="alert"></div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="bulkQuestionsModal">Hủy</button>
+          <button type="button" class="btn btn-primary" id="btnConfirmBulkQuestions">
+            <span data-icon="check"></span>
+            <span>Nhập bộ câu hỏi</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL THÊM / SỬA CÂU HỎI ==================== -->
+  <div id="questionModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="questionModalTitle">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <h2 id="questionModalTitle">Chỉnh sửa câu hỏi</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="questionModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <form id="questionForm" class="modal-body" autocomplete="off">
+        <input type="hidden" id="qEditIndex" value="-1">
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label for="qFormId">Số thứ tự / ID câu hỏi</label>
+            <input type="number" id="qFormId" min="1" required>
+          </div>
+          <div class="field-group">
+            <label for="qFormType">Loại câu hỏi</label>
+            <select id="qFormType">
+              <option value="single">Chọn 1 đáp án (single)</option>
+              <option value="multiple">Chọn nhiều đáp án (multiple)</option>
+              <option value="tf">Đúng / Sai (tf)</option>
+              <option value="group_tf">Bảng Đúng / Sai nhiều ý (group_tf)</option>
+              <option value="match">Kéo thả ghép nối (match)</option>
+              <option value="position">Chọn vị trí trên hình (position)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="label-row">
+            <label for="qFormText">Nội dung câu hỏi <span class="req">*</span></label>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnWrapHighlight" title="Bôi đen đoạn chữ rồi bấm để nhấn mạnh từ khóa">
+              <span>+ Bôi đậm từ khóa</span>
+            </button>
+          </div>
+          <textarea id="qFormText" rows="3" placeholder="Nhập nội dung câu hỏi..." required></textarea>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label for="qFormNote">Ghi chú phụ (tùy chọn)</label>
+            <input type="text" id="qFormNote" placeholder="VD: Chọn 2 đáp án đúng">
+          </div>
+          <div class="field-group">
+            <label for="qFormMockup">Ảnh minh họa / mockup (tùy chọn)</label>
+            <input type="text" id="qFormMockup" placeholder="VD: assets/img/LV1_OT1/6.png">
+          </div>
+        </div>
+
+        <div id="qMockupPreviewWrap" class="media-preview-box hidden">
+          <img id="qMockupPreviewImg" alt="Xem trước ảnh minh họa">
+        </div>
+
+        <!-- Vùng chỉnh sửa đáp án động theo từng dạng câu hỏi -->
+        <div id="qAnswerEditorMount" class="answer-editor-box"></div>
+
+        <div id="qFormError" class="field-error" role="alert"></div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="questionModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitQuestion">Lưu câu hỏi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL CÀI ĐẶT KẾT NỐI ==================== -->
+  <div id="settingsModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-box modal-md">
+      <div class="modal-head">
+        <h2 id="settingsModalTitle">Cài đặt kết nối & bảo mật</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="settingsModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <form id="settingsForm" class="modal-body" autocomplete="off">
+        <div class="field-group">
+          <label for="setSheetId">Google Sheet ID (Bảng điểm lớp học)</label>
+          <input type="text" id="setSheetId" placeholder="1Ybd-H2zGDZlt_12lce-TncMZJJkGgv9oDbtOm9VUQo4">
+          <small class="helper-text">Mặc định kết nối tới Google Sheet đang dùng trong trang chủ. File cần bật quyền xem công khai để đồng bộ trực tiếp.</small>
+        </div>
+        <div class="field-group">
+          <label for="setSheetName">Tên Sheet (để trống = Sheet đầu tiên)</label>
+          <input type="text" id="setSheetName" placeholder="VD: Trang tính1 hoặc để trống">
+        </div>
+        <div class="field-group">
+          <label>Bảo mật truy cập quản trị</label>
+          <div class="settings-security-row">
+            <span class="helper-text" id="settingsPwdSummary">Mật khẩu quản trị đang dùng cấu hình mặc định.</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSettingsOpenPwd">
+              <span data-icon="lock"></span>
+              <span>Đổi mật khẩu</span>
+            </button>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" data-close-modal="settingsModal">Đóng</button>
+          <button type="submit" class="btn btn-primary">Lưu cài đặt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL ĐỔI MẬT KHẨU QUẢN TRỊ ==================== -->
+  <div id="changePasswordModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="changePwdTitle">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <h2 id="changePwdTitle">Đổi mật khẩu trang quản trị</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="changePasswordModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <form id="changePasswordForm" class="modal-body" autocomplete="off">
+        <div id="pwdStatusBadge" class="pwd-status-banner">
+          <span data-icon="shield"></span>
+          <span id="pwdStatusText">Đang dùng mật khẩu mặc định</span>
+        </div>
+
+        <div class="field-group">
+          <label for="pwdCurrentInput">Mật khẩu hiện tại <span class="req">*</span></label>
+          <div class="pin-input-wrap">
+            <input type="password" id="pwdCurrentInput" placeholder="Nhập mật khẩu hiện tại..." autocomplete="current-password" required>
+            <button type="button" class="icon-ghost-btn btn-toggle-eye" data-target-input="pwdCurrentInput" aria-label="Hiện/ẩn mật khẩu hiện tại">
+              <span data-icon="eye"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="pwdNewInput">Mật khẩu mới <span class="req">*</span></label>
+          <div class="pin-input-wrap">
+            <input type="password" id="pwdNewInput" placeholder="Tối thiểu 4 ký tự..." autocomplete="new-password" minlength="4" required>
+            <button type="button" class="icon-ghost-btn btn-toggle-eye" data-target-input="pwdNewInput" aria-label="Hiện/ẩn mật khẩu mới">
+              <span data-icon="eye"></span>
+            </button>
+          </div>
+          <div id="pwdStrengthHint" class="pwd-strength-hint"></div>
+        </div>
+
+        <div class="field-group">
+          <label for="pwdConfirmInput">Xác nhận mật khẩu mới <span class="req">*</span></label>
+          <div class="pin-input-wrap">
+            <input type="password" id="pwdConfirmInput" placeholder="Nhập lại mật khẩu mới..." autocomplete="new-password" minlength="4" required>
+            <button type="button" class="icon-ghost-btn btn-toggle-eye" data-target-input="pwdConfirmInput" aria-label="Hiện/ẩn mật khẩu xác nhận">
+              <span data-icon="eye"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group checkbox-inline">
+          <input type="checkbox" id="pwdLogoutAfter">
+          <label for="pwdLogoutAfter">Đăng xuất ngay sau khi đổi để kiểm tra đăng nhập lại</label>
+        </div>
+
+        <div id="changePwdError" class="field-error" role="alert" aria-live="polite"></div>
+
+        <div class="modal-foot modal-foot-split">
+          <button type="button" class="btn btn-ghost btn-sm hidden" id="btnResetDefaultPassword">
+            <span data-icon="refresh"></span>
+            <span>Khôi phục mặc định</span>
+          </button>
+          <div class="modal-foot-right">
+            <button type="button" class="btn btn-secondary" data-close-modal="changePasswordModal">Hủy</button>
+            <button type="submit" class="btn btn-primary" id="btnSubmitChangePassword">
+              <span data-icon="check"></span>
+              <span>Lưu mật khẩu</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL XÁC NHẬN ==================== -->
+  <div id="confirmModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal-box modal-xs">
+      <div class="modal-head">
+        <h2 id="confirmTitle">Xác nhận thao tác</h2>
+        <button type="button" class="icon-ghost-btn" data-close-modal="confirmModal" aria-label="Đóng">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-message"></p>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-secondary" id="btnConfirmCancel">Hủy</button>
+          <button type="button" class="btn btn-danger" id="btnConfirmOk">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="assets/js/icons.js"></script>
+  <script src="data/lessons-manifest.js"></script>
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ôn tập IC3 Spark</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/login.css">
+</head>
+<body>
+<div id="app-wrapper">
+<div id="app">
+
+  <!-- ===== LOGIN MODAL ===== -->
+  <div id="loginModal" class="modal-overlay">
+    <div class="sky-cloud cloud-1" aria-hidden="true"></div>
+    <div class="sky-cloud cloud-2" aria-hidden="true"></div>
+    <div class="sky-cloud cloud-3" aria-hidden="true"></div>
+    <div class="sky-cloud cloud-4" aria-hidden="true"></div>
+
+    <div class="login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+
+      <!-- Cột trái: nhân vật & lời chào -->
+      <aside class="login-hero">
+        <div class="login-mascot">
+          <img src="assets/img/giphy.gif" alt="Nhân vật Doraemon chào mừng" id="cartoonPlaceholder" width="480" height="480">
+        </div>
+        <div class="login-hero-text">
+          <p class="login-hello">Xin chào bạn nhỏ!</p>
+          <p class="login-hint">Hãy chọn đúng trường, lớp và tên của mình để bắt đầu làm bài nhé.</p>
+          <div id="lessonSubtitle" class="lesson-subtitle"></div>
+        </div>
+      </aside>
+
+      <!-- Cột phải: biểu mẫu đăng nhập -->
+      <section class="login-panel">
+        <header class="login-panel-head">
+          <h2 id="loginTitle">
+            <span class="heading-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="m18 10 4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M18 5v17"/><path d="m4 6 8-4 8 4"/><path d="M6 5v17"/><circle cx="12" cy="9" r="2"/></svg>
+            </span>
+            <span>Đăng nhập</span>
+          </h2>
+          <p>Chọn lần lượt 3 bước bên dưới</p>
+        </header>
+
+        <!-- Khung khôi phục phiên làm bài đang dở -->
+        <div id="resumeBanner" class="resume-banner hidden">
+          <div class="resume-banner-head">
+            <span class="resume-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            </span>
+            <div>
+              <div class="resume-title">Phát hiện bài làm chưa hoàn thành</div>
+              <div class="resume-meta" id="resumeMeta"></div>
+            </div>
+          </div>
+          <div class="resume-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btnResumeSession">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              <span>Tiếp tục làm bài</span>
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDiscardSession">Làm lượt mới</button>
+          </div>
+        </div>
+
+        <div id="loginLoading" class="login-loading">
+          <div class="spinner"></div>
+          <p style="margin-top:10px;">Đang tải dữ liệu bài học và danh sách học sinh...</p>
+        </div>
+
+        <form class="login-form" id="loginForm" style="display:none;" autocomplete="off">
+          <div id="fileStatus" class="file-status info">Đang kiểm tra file students.csv...</div>
+
+          <div class="form-group" id="schoolGroup">
+            <label for="schoolSelect"><span class="step-num">1</span>Chọn trường</label>
+            <select id="schoolSelect">
+              <option value="">-- Chọn trường --</option>
+            </select>
+            <div class="form-error" id="schoolError"></div>
+          </div>
+          <div class="form-group">
+            <label for="classSelect"><span class="step-num">2</span>Chọn lớp</label>
+            <select id="classSelect" disabled>
+              <option value="">-- Vui lòng chọn trường trước --</option>
+            </select>
+            <div class="form-error" id="classError"></div>
+          </div>
+          <div class="form-group">
+            <label for="studentSelect"><span class="step-num">3</span>Chọn học sinh</label>
+            <div id="letterFilter" class="letter-filter"></div>
+            <select id="studentSelect" disabled>
+              <option value="">-- Vui lòng chọn lớp trước --</option>
+            </select>
+            <div class="form-error" id="studentError"></div>
+          </div>
+
+          <!-- Lịch sử nộp bài trong ngày của học sinh vừa chọn -->
+          <div id="loginHistoryBar" class="login-history-bar hidden">
+            <div class="login-history-info">
+              <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+              <span id="loginHistoryText">Hôm nay đã nộp: <strong>0 lần</strong></span>
+            </div>
+            <button type="button" class="history-link-btn" id="btnLoginHistory">Xem lịch sử</button>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-start" id="btnStartQuiz">
+            <span>Bắt đầu làm bài</span>
+            <svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          </button>
+
+          <div class="form-error" id="loginError" style="text-align:center;"></div>
+
+          <div class="login-back-row">
+            <a href="index.html" id="loginBackLink" class="login-back-link">
+              <svg class="ui-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+              <span>Quay lại chọn bài</span>
+            </a>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- ===== LESSON ERROR SCREEN ===== -->
+  <div id="lessonErrorScreen" class="modal-overlay hidden">
+    <div class="lesson-error-box">
+      <div class="modal-badge-icon warning" aria-hidden="true">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+      </div>
+      <h2 id="lessonErrorTitle">Bài học chưa sẵn sàng</h2>
+      <p id="lessonErrorMessage">Không tìm thấy dữ liệu cho bài học này.</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <a href="index.html" id="errorBackLink" class="btn btn-primary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          <span>Quay lại</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== QUIZ SCREEN ===== -->
+  <div id="quiz-screen" class="hidden">
+    <div class="quiz-header">
+      <div class="header-left">
+        <div class="q-count" id="qCount">Câu hỏi: 1/1</div>
+        <span class="mode-badge" id="modeBadge"></span>
+        <span class="save-indicator" id="saveIndicator" title="Phiên làm bài được tự động lưu trên máy này">
+          <svg class="ui-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Đã lưu</span>
+        </span>
+      </div>
+      <div class="header-right">
+        <div class="student-info" id="studentInfo"></div>
+        <button type="button" class="history-pill-btn" id="btnOpenHistory" title="Xem lịch sử nộp bài hôm nay">
+          <svg class="ui-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span id="headerHistoryCount">Hôm nay: 0</span>
+        </button>
+        <div class="q-timer" id="qTimer">Thời gian còn: 00:50:00</div>
+        <div class="zoom-controls">
+          <button type="button" id="btnZoomOut" title="Thu nhỏ" aria-label="Thu nhỏ">−</button>
+          <span class="zoom-level" id="zoomLevel">100%</span>
+          <button type="button" id="btnZoomIn" title="Phóng to" aria-label="Phóng to">+</button>
+          <button type="button" id="btnZoomAuto" class="zoom-auto-btn active" title="Tự động vừa màn hình">Auto</button>
+        </div>
+        <button type="button" class="fullscreen-btn" id="btnFullscreen" title="Toàn màn hình" aria-label="Toàn màn hình"></button>
+      </div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="dots-row hidden" id="dotsRow"></div>
+
+    <div class="quiz-body" id="quizBody">
+      <div class="zoom-content" id="zoomContent">
+        <div id="questionText"></div>
+        <div class="content-wrap" id="contentWrap"></div>
+      </div>
+    </div>
+
+    <div class="quiz-footer">
+      <button type="button" class="link-summary" id="btnSummary">
+        <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+        <span>Tới phần tóm lược</span>
+      </button>
+      <div class="footer-buttons">
+        <button type="button" class="btn btn-secondary" id="btnBack">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+          <span>Quay lại</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btnNext">
+          <span id="btnNextLabel">Tiếp theo</span>
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SUMMARY MODAL ===== -->
+  <div id="summaryModal" class="modal-overlay hidden summary-modal-fixed">
+    <div class="modal-box summary-box">
+      <h2>Tóm lược câu hỏi</h2>
+      <div class="legend">
+        <span><i></i> Chưa trả lời</span>
+        <span><i class="a"></i> Đã trả lời</span>
+      </div>
+      <div class="summary-grid" id="summaryGrid"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="btnCloseSummary">Đóng</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitFromSummary">Hoàn thành</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== CONFIRM SUBMIT MODAL ===== -->
+  <div id="confirmSubmitModal" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-badge-icon warning" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </div>
+      <h2>Bạn chưa hoàn thành tất cả các câu</h2>
+      <p id="confirmSubmitText" style="color:#444;font-size:15px;margin:8px 0 4px 0;"></p>
+      <p style="color:#666;font-size:14px;">Bạn có chắc muốn nộp bài không?</p>
+      <div class="modal-actions" style="justify-content:center;">
+        <button type="button" class="btn btn-secondary" id="btnCancelSubmit">Tiếp tục làm bài</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmSubmit">Nộp bài ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== RESULT SCREEN ===== -->
+  <div id="resultScreen" class="hidden">
+    <div class="result-wrap">
+      <div id="trophyBox"></div>
+      <div class="score-big" id="scoreBig"></div>
+      <div class="score-sub" id="scoreSub"></div>
+      <div class="result-history-strip">
+        <button type="button" class="history-pill-btn large" id="btnResultHistory">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          <span id="resultHistoryText">Đã nộp hôm nay: 0 lần</span>
+        </button>
+      </div>
+      <div class="result-actions">
+        <button type="button" class="btn btn-secondary" id="btnSendScore">Nộp bài</button>
+        <button type="button" class="btn btn-primary" id="btnRetry">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          <span>Làm lại</span>
+        </button>
+        <a href="index.html" id="btnBackToSelector" class="btn btn-secondary">
+          <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Chọn bài khác</span>
+        </a>
+      </div>
+      <div id="sendStatus" class="send-status"></div>
+      <div class="wrong-list" id="wrongList"></div>
+    </div>
+  </div>
+
+  <!-- ===== REVIEW MODAL ===== -->
+  <div id="reviewModal" class="modal-overlay hidden">
+    <div class="modal-box" id="reviewBox"></div>
+  </div>
+
+  <!-- ===== DAILY SUBMISSION HISTORY MODAL ===== -->
+  <div id="historyModal" class="modal-overlay hidden">
+    <div class="modal-box history-box" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+      <div class="history-modal-head">
+        <div class="history-modal-title-wrap">
+          <span class="modal-badge-icon info small" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+          </span>
+          <div>
+            <h2 id="historyModalTitle">Lịch sử nộp bài hôm nay</h2>
+            <p id="historyStudentMeta" class="history-student-meta"></p>
+          </div>
+        </div>
+        <div class="history-count-badge" id="historyCountBadge">0 lần</div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="btnCloseHistory">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script src="assets/js/icons.js"></script>
+<script src="data/lessons-manifest.js"></script>
+<script src="assets/js/quiz-engine.js"></script>
+</body>
+</html>
