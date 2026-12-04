@@ -973,7 +973,7 @@
       } else if (q.type === 'match') {
         state.shuffleOrders[q.id] = {
           left: shuffleArray(q.left.map((_, i) => i)),
-          right: shuffleArray(q.right.map((_, i) => i))
+          right: q.keepRightOrder ? q.right.map((_, i) => i) : shuffleArray(q.right.map((_, i) => i))
         };
       }
     });
@@ -1588,9 +1588,13 @@
     const locked = isQuestionLocked(q);
     selectedLeftIndex = (selectedLeftIndex !== null && cur[selectedLeftIndex] === undefined) ? selectedLeftIndex : null;
 
+    const leftHeading = q.leftTitle || 'Định nghĩa';
+    const rightHeading = q.rightTitle || (q.left.length && q.right.some(r => r.capacity > 1) ? 'Thể loại' : 'Thuật ngữ');
+    const slotPlaceholder = q.slotPlaceholder || 'Định nghĩa';
+
     let html = `<div class="match-wrap">
       <div class="match-col left-col">
-        <h3>Định nghĩa</h3>
+        <h3>${escapeHTML(leftHeading)}</h3>
         <div class="left-items">`;
     leftOrder.forEach(li => {
       const txt = q.left[li];
@@ -1602,14 +1606,14 @@
     html += `</div></div>
       <div class="match-splitter" role="separator" tabindex="0" aria-label="Điều chỉnh độ rộng hai cột" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50"></div>
       <div class="match-col right-col">
-        <h3>${q.left.length && q.right.some(r => r.capacity > 1) ? 'Thể loại' : 'Thuật ngữ'}</h3>`;
+        <h3>${escapeHTML(rightHeading)}</h3>`;
 
     const oneToOne = q.right.every(r => r.capacity === 1);
     if (oneToOne) {
       rightOrder.forEach(ri => {
         const r = q.right[ri];
         const filledLeft = Object.keys(cur).find(li => cur[li] === ri);
-        const text = filledLeft !== undefined ? q.left[filledLeft] : 'Định nghĩa';
+        const text = filledLeft !== undefined ? q.left[filledLeft] : slotPlaceholder;
         const slotState = locked && filledLeft !== undefined
           ? (cur[filledLeft] === q.correctMap[filledLeft] ? 'correct' : 'wrong')
           : '';
@@ -1625,7 +1629,7 @@
         html += `<div class="right-group"><div class="right-group-label-col">${r.label}</div>`;
         for (let slot = 0; slot < r.capacity; slot++) {
           const filledLeft = Object.keys(cur).filter(li => cur[li] === ri)[slot];
-          const text = filledLeft !== undefined ? q.left[filledLeft] : 'Định nghĩa';
+          const text = filledLeft !== undefined ? q.left[filledLeft] : slotPlaceholder;
           const slotState = locked && filledLeft !== undefined
             ? (cur[filledLeft] === q.correctMap[filledLeft] ? 'correct' : 'wrong')
             : '';
@@ -2085,10 +2089,12 @@
       html += `<div class="review-answer-line wrong">${icon('x-circle', { size: 16 })} <span>Bạn chọn: ${yourTxt}</span></div>`;
       html += `<div class="review-answer-line correct">${icon('check-circle', { size: 16 })} <span>Đáp án đúng: ${correctTxt}</span></div>`;
     } else if (q.type === 'group_tf') {
+      const lblTrue = (Array.isArray(q.labels) && q.labels[0]) ? q.labels[0] : 'Đúng';
+      const lblFalse = (Array.isArray(q.labels) && q.labels[1]) ? q.labels[1] : 'Sai';
       q.items.forEach((it, i) => {
         const yourV = a ? a[i] : undefined;
         const ok = yourV === it.isTrue;
-        html += `<div class="review-answer-line ${ok ? 'correct' : 'wrong'}">${icon(ok ? 'check-circle' : 'x-circle', { size: 16 })} <span>${it.text} — Bạn: ${yourV === undefined ? '(chưa)' : (yourV ? 'Đúng' : 'Sai')} | Đúng: ${it.isTrue ? 'Đúng' : 'Sai'}</span></div>`;
+        html += `<div class="review-answer-line ${ok ? 'correct' : 'wrong'}">${icon(ok ? 'check-circle' : 'x-circle', { size: 16 })} <span>${it.text} — Bạn: ${yourV === undefined ? '(chưa)' : (yourV ? lblTrue : lblFalse)} | Đúng: ${it.isTrue ? lblTrue : lblFalse}</span></div>`;
       });
     } else if (q.type === 'match') {
       q.left.forEach((txt, li) => {
