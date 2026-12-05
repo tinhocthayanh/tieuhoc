@@ -648,7 +648,8 @@
   let currentClassStudents = [];
 
   function parseCSV(csvText) {
-    const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+    const cleaned = String(csvText || '').replace(/^\uFEFF/, '');
+    const lines = cleaned.split(/\r?\n/).filter(line => line.trim() !== '');
     if (lines.length < 2) return null;
 
     const header = lines[0].split(',').map(h => h.trim().toLowerCase());

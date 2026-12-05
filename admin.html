@@ -136,9 +136,16 @@
               </div>
             </div>
             <div class="source-actions">
+              <select id="repSheetSelect" class="sheet-select-compact" aria-label="Chọn sheet Google Sheets để đồng bộ" title="Chọn sheet muốn đồng bộ từ Google Sheets">
+                <option value="__ALL__">Tất cả sheet trường</option>
+              </select>
               <button type="button" class="btn btn-primary btn-sm" id="btnSyncGoogleSheet">
                 <span data-icon="refresh"></span>
                 <span>Đồng bộ Google Sheets</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm hidden" id="btnAddMissingSheetStudents" title="Thêm các học sinh có điểm trên Google Sheets nhưng chưa có trong danh sách học sinh">
+                <span data-icon="plus"></span>
+                <span id="btnAddMissingSheetStudentsLabel">Thêm HS từ Sheet</span>
               </button>
               <label class="btn btn-secondary btn-sm file-upload-btn" for="reportCsvFileInput">
                 <span data-icon="upload"></span>
@@ -163,9 +170,19 @@
                 <label for="repClass">Lớp</label>
                 <select id="repClass"></select>
               </div>
-              <div class="field-group">
+              <div class="field-group" id="repLessonWrap">
                 <label for="repLesson">Bài học / Đề</label>
                 <select id="repLesson"></select>
+              </div>
+              <div class="field-group hidden" id="repMatrixScopeWrap">
+                <label for="repMatrixScope">Nhóm bộ đề hiển thị</label>
+                <select id="repMatrixScope">
+                  <option value="active">Chỉ các bài lớp đã làm (tự động)</option>
+                  <option value="lv1">Cấp độ 1 (LV1)</option>
+                  <option value="lv2">Cấp độ 2 (LV2)</option>
+                  <option value="lv3">Cấp độ 3 (LV3)</option>
+                  <option value="all">Tất cả bộ đề đang mở</option>
+                </select>
               </div>
               <div class="field-group">
                 <label for="repMode">Phiên làm bài</label>
@@ -279,12 +296,26 @@
 
           <!-- Bảng báo cáo lớp cố định theo tên -->
           <div class="card table-card">
+            <div class="report-mode-bar no-print">
+              <div class="view-mode-switch" id="reportViewModeSwitch" role="tablist" aria-label="Chế độ xem bảng báo cáo">
+                <button type="button" class="view-mode-btn active" role="tab" aria-selected="true" data-rep-view="single">
+                  <span data-icon="file-text"></span>
+                  <span>Theo từng bộ đề</span>
+                </button>
+                <button type="button" class="view-mode-btn" role="tab" aria-selected="false" data-rep-view="matrix">
+                  <span data-icon="layers"></span>
+                  <span>Bảng điểm tất cả bộ đề</span>
+                </button>
+              </div>
+              <span class="matrix-hint-note hidden" id="matrixHintNote">Nhấn vào tiêu đề mã bài (VD: OT1) để xem chi tiết riêng bộ đề đó</span>
+            </div>
+
             <div class="table-toolbar no-print">
               <div class="status-pills" role="group" aria-label="Lọc theo trạng thái hoàn thành">
                 <button type="button" class="pill-btn active" data-rep-status="all">Tất cả <span id="pillCountAll">0</span></button>
-                <button type="button" class="pill-btn pill-success" data-rep-status="completed">Đã hoàn thành <span id="pillCountDone">0</span></button>
-                <button type="button" class="pill-btn pill-warning" data-rep-status="in_progress">Đang làm dở <span id="pillCountDoing">0</span></button>
-                <button type="button" class="pill-btn pill-danger" data-rep-status="not_started">Chưa hoàn thành <span id="pillCountMiss">0</span></button>
+                <button type="button" class="pill-btn pill-success" data-rep-status="completed"><em class="pill-lbl" id="pillLabelDone">Đã hoàn thành</em> <span id="pillCountDone">0</span></button>
+                <button type="button" class="pill-btn pill-warning" data-rep-status="in_progress"><em class="pill-lbl" id="pillLabelDoing">Đang làm dở</em> <span id="pillCountDoing">0</span></button>
+                <button type="button" class="pill-btn pill-danger" data-rep-status="not_started"><em class="pill-lbl" id="pillLabelMiss">Chưa hoàn thành</em> <span id="pillCountMiss">0</span></button>
               </div>
               <div class="toolbar-actions">
                 <span class="sort-lock-badge" title="Thứ tự luôn cố định theo chữ cái đầu của Tên (từ cuối trong họ tên)">
@@ -306,9 +337,9 @@
               </div>
             </div>
 
-            <div class="table-wrap">
-              <table class="data-table report-table">
-                <thead>
+            <div class="table-wrap" id="reportTableWrap">
+              <table class="data-table report-table" id="reportTable">
+                <thead id="reportTableHead">
                   <tr>
                     <th class="col-stt">STT</th>
                     <th>Họ và tên đệm</th>
@@ -321,6 +352,7 @@
                   </tr>
                 </thead>
                 <tbody id="reportTableBody"></tbody>
+                <tfoot id="reportTableFoot"></tfoot>
               </table>
             </div>
           </div>
@@ -331,20 +363,28 @@
           <div class="card sync-banner no-print" id="studentsSyncBanner">
             <div class="sync-banner-info">
               <strong id="studentsSyncTitle">Đang sử dụng danh sách từ data/students.csv</strong>
-              <span id="studentsSyncDesc">Mọi chỉnh sửa sẽ áp dụng ngay trên trình duyệt này. Bấm "Xuất students.csv" để lưu vĩnh viễn vào thư mục data/.</span>
+              <span id="studentsSyncDesc">Mọi chỉnh sửa áp dụng ngay trên trình duyệt này. Bấm "Lưu vào students.csv" để ghi đè trực tiếp tệp <code>data/students.csv</code> (Chrome/Edge) hoặc tải về chép đè.</span>
             </div>
             <div class="sync-banner-actions">
               <button type="button" class="btn btn-primary btn-sm" id="btnAddStudent">
                 <span data-icon="plus"></span>
                 <span>Thêm học sinh</span>
               </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSyncStudentsFromSheet" title="Lấy thêm học sinh đã nộp bài từ các sheet Google Sheets vào danh sách">
+                <span data-icon="refresh"></span>
+                <span>Đồng bộ HS từ Sheet</span>
+              </button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnBulkImportStudents">
                 <span data-icon="upload"></span>
                 <span>Nhập hàng loạt</span>
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStudentsCsv">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStudentsCsv" title="Ghi đè trực tiếp vào file data/students.csv (hoặc tải file về nếu trình duyệt không hỗ trợ)">
                 <span data-icon="download"></span>
-                <span>Lưu / Xuất students.csv</span>
+                <span id="btnSaveStudentsCsvLabel">Lưu vào students.csv</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm hidden" id="btnDownloadStudentsCopy" title="Tải thêm một bản sao students.csv về thư mục Downloads">
+                <span data-icon="file-text"></span>
+                <span>Tải bản sao</span>
               </button>
               <button type="button" class="btn btn-ghost btn-sm hidden" id="btnRevertStudents">
                 <span data-icon="refresh"></span>
@@ -588,13 +628,19 @@
         </button>
       </div>
       <div class="modal-body">
-        <p class="helper-text">Dán danh sách mỗi học sinh 1 dòng theo định dạng <code>Họ và tên, Lớp, Trường</code> hoặc tải file CSV:</p>
-        <div class="field-group">
-          <label class="btn btn-secondary btn-sm file-upload-btn" for="bulkCsvFileInput">
-            <span data-icon="upload"></span>
-            <span>Chọn file students.csv</span>
-            <input type="file" id="bulkCsvFileInput" accept=".csv,.txt" hidden>
-          </label>
+        <p class="helper-text">Hỗ trợ dán trực tiếp từ Excel/Google Sheets (phân cách bằng dấu phẩy <code>,</code>, chấm phẩy <code>;</code> hoặc <code>Tab</code>), cả dạng gộp <code>Họ và tên, Lớp, Trường</code> lẫn tách <code>Họ đệm, Tên, Lớp, Trường</code>:</p>
+        <div class="form-row-2" style="align-items:end;">
+          <div class="field-group">
+            <label class="btn btn-secondary btn-sm file-upload-btn" for="bulkCsvFileInput">
+              <span data-icon="upload"></span>
+              <span>Chọn file students.csv</span>
+              <input type="file" id="bulkCsvFileInput" accept=".csv,.txt,.tsv" hidden>
+            </label>
+          </div>
+          <div class="field-group">
+            <label for="bulkDefaultSchool">Trường mặc định (nếu thiếu cột Trường)</label>
+            <input type="text" id="bulkDefaultSchool" list="schoolDatalist" placeholder="VD: TH Châu Văn Liêm">
+          </div>
         </div>
         <div class="field-group">
           <label for="bulkStudentsText">Nội dung danh sách</label>
@@ -829,8 +875,9 @@
           <small class="helper-text">Mặc định kết nối tới Google Sheet đang dùng trong trang chủ. File cần bật quyền xem công khai để đồng bộ trực tiếp.</small>
         </div>
         <div class="field-group">
-          <label for="setSheetName">Tên Sheet (để trống = Sheet đầu tiên)</label>
-          <input type="text" id="setSheetName" placeholder="VD: Trang tính1 hoặc để trống">
+          <label for="setSheetName">Danh sách tên Sheet (cách nhau bằng dấu phẩy)</label>
+          <input type="text" id="setSheetName" placeholder="VD: TH Hoàng Minh Đạo, TH Châu Văn Liêm">
+          <small class="helper-text">Để trống để tự động đồng bộ & gộp cả <b>TH Hoàng Minh Đạo</b>, <b>TH Châu Văn Liêm</b> và các trường có trong danh sách học sinh.</small>
         </div>
         <div class="field-group">
           <label>Bảo mật truy cập quản trị</label>

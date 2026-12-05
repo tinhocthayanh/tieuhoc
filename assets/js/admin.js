@@ -10,6 +10,14 @@
      ========================================================= */
   const DEFAULT_ADMIN_PIN = 'admin123';
   const DEFAULT_SHEET_ID = '1Ybd-H2zGDZlt_12lce-TncMZJJkGgv9oDbtOm9VUQo4';
+  const DEFAULT_SHEET_TABS = [
+    { name: 'TH Hoàng Minh Đạo', gid: '442270158' },
+    { name: 'TH Châu Văn Liêm', gid: '1176789800' }
+  ];
+  const OPTIONAL_SHEET_TABS = [
+    { name: 'Trường mẫu', gid: '384527163' }
+  ];
+  const AUTO_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
   const STORAGE_KEYS = {
     AUTH: 'ic3_admin_auth',
@@ -22,14 +30,17 @@
     ACTIVE_SESSIONS: 'ic3_active_sessions_v1'
   };
 
-  // Ánh xạ chính xác mã fileName hiện có trong 12 bộ đề sang { lessonId, mode }
+  // Ánh xạ chính xác mã fileName hiện có trong các bộ đề LV1–LV3 sang { lessonId, mode }
   const KNOWN_FILENAME_MAP = {
     ot1_tr_lv1: { lessonId: 'lv1_ot1', mode: 'training' },
     ot1_test_l1: { lessonId: 'lv1_ot1', mode: 'testing' },
+    ot1_test_lv1: { lessonId: 'lv1_ot1', mode: 'testing' },
     ot2_tr_lv1: { lessonId: 'lv1_ot2', mode: 'training' },
     ot2_test_l01: { lessonId: 'lv1_ot2', mode: 'testing' },
+    ot2_test_lv1: { lessonId: 'lv1_ot2', mode: 'testing' },
     ot3_tr_lv1: { lessonId: 'lv1_ot3', mode: 'training' },
     ot3_test_l01: { lessonId: 'lv1_ot3', mode: 'testing' },
+    ot3_test_lv1: { lessonId: 'lv1_ot3', mode: 'testing' },
     gm1_tr_lv1: { lessonId: 'lv1_gm1', mode: 'training' },
     gm1_test_lv1: { lessonId: 'lv1_gm1', mode: 'testing' },
     gm2_tr_lv1: { lessonId: 'lv1_gm2', mode: 'training' },
@@ -40,14 +51,33 @@
     ot2_test_lv2: { lessonId: 'lv2_ot2', mode: 'testing' },
     ot3_tr_lv2: { lessonId: 'lv2_ot3', mode: 'training' },
     ot3_te_lv2: { lessonId: 'lv2_ot3', mode: 'testing' },
+    ot3_test_lv2: { lessonId: 'lv2_ot3', mode: 'testing' },
     ot4_tr_lv2: { lessonId: 'lv2_ot4', mode: 'training' },
     ot4_test_lv2: { lessonId: 'lv2_ot4', mode: 'testing' },
     ot5_tr_lv2: { lessonId: 'lv2_ot5', mode: 'training' },
     ot5_te_lv2: { lessonId: 'lv2_ot5', mode: 'testing' },
+    ot5_test_lv2: { lessonId: 'lv2_ot5', mode: 'testing' },
     gm1_tr_lv2: { lessonId: 'lv2_gm1', mode: 'training' },
     gm1_test_lv2: { lessonId: 'lv2_gm1', mode: 'testing' },
     gm2_tr_lv2: { lessonId: 'lv2_gm2', mode: 'training' },
-    gm2_test_lv2: { lessonId: 'lv2_gm2', mode: 'testing' }
+    gm2_test_lv2: { lessonId: 'lv2_gm2', mode: 'testing' },
+    ot1_tr_lv3: { lessonId: 'lv3_ot1', mode: 'training' },
+    ot1_test_lv3: { lessonId: 'lv3_ot1', mode: 'testing' },
+    ot2_tr_lv3: { lessonId: 'lv3_ot2', mode: 'training' },
+    ot2_test_lv3: { lessonId: 'lv3_ot2', mode: 'testing' },
+    ot3_tr_lv3: { lessonId: 'lv3_ot3', mode: 'training' },
+    ot3_test_lv3: { lessonId: 'lv3_ot3', mode: 'testing' },
+    ot4_tr_lv3: { lessonId: 'lv3_ot4', mode: 'training' },
+    ot4_test_lv3: { lessonId: 'lv3_ot4', mode: 'testing' },
+    ot5_tr_lv3: { lessonId: 'lv3_ot5', mode: 'training' },
+    ot5_test_lv3: { lessonId: 'lv3_ot5', mode: 'testing' }
+  };
+
+  // Tổng số câu chuẩn của từng bộ đề để tính chính xác tỷ lệ % từ điểm thô Google Sheets
+  const KNOWN_LESSON_TOTALS = {
+    lv1_ot1: 30, lv1_ot2: 30, lv1_ot3: 38, lv1_gm1: 30, lv1_gm2: 30,
+    lv2_ot1: 36, lv2_ot2: 36, lv2_ot3: 36, lv2_ot4: 36, lv2_ot5: 16, lv2_gm1: 33, lv2_gm2: 33,
+    lv3_ot1: 42, lv3_ot2: 42, lv3_ot3: 42, lv3_ot4: 34
   };
 
   const QUESTION_TYPE_LABELS = {
@@ -69,10 +99,14 @@
     settings: loadSettings(),
     students: [],
     studentsFromOverride: false,
+    studentsFileHandle: null,
     selectedStudentIds: new Set(),
+    isSyncingSheet: false,
     importedScores: loadImportedScores(),
+    reportViewMode: 'single',
     reportStatusFilter: 'all',
     lastReportRows: [],
+    lastMatrixData: null,
     currentLessonId: 'lv1_ot1',
     currentLesson: null,
     currentLessonFromOverride: false,
@@ -183,7 +217,33 @@
     }, 3400);
   }
 
-  function parseRFC4180CSV(text) {
+  function detectCSVDelimiter(text) {
+    const sampleLines = String(text || '')
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    if (sampleLines.length === 0) return ',';
+    const score = delim => sampleLines.reduce((acc, line) => {
+      let inQ = false;
+      let count = 0;
+      for (let i = 0; i < line.length; i++) {
+        if (line[i] === '"') inQ = !inQ;
+        else if (!inQ && line[i] === delim) count++;
+      }
+      return acc + count;
+    }, 0);
+    const tabs = score('\t');
+    const semis = score(';');
+    const commas = score(',');
+    if (tabs >= sampleLines.length && tabs >= commas && tabs >= semis) return '\t';
+    if (semis >= sampleLines.length && semis > commas) return ';';
+    return ',';
+  }
+
+  function parseRFC4180CSV(text, delimiter) {
+    const delim = delimiter || ',';
     const cleaned = String(text || '').replace(/^\uFEFF/, '');
     const rows = [];
     let row = [];
@@ -205,7 +265,7 @@
       } else {
         if (ch === '"') {
           inQuotes = true;
-        } else if (ch === ',') {
+        } else if (ch === delim) {
           row.push(field.trim());
           field = '';
         } else if (ch === '\r' && next === '\n') {
@@ -637,35 +697,76 @@
   /* =========================================================
      PHÂN HỆ 1: QUẢN LÝ DANH SÁCH HỌC SINH
      ========================================================= */
-  function parseStudentsCSVText(csvText) {
-    const rows = parseRFC4180CSV(csvText);
+  function parseStudentsCSVText(csvText, fallbackSchool) {
+    const delim = detectCSVDelimiter(csvText);
+    const rows = parseRFC4180CSV(csvText, delim);
     if (rows.length === 0) return [];
 
+    const defaultSchool = String(fallbackSchool || '').trim();
     let startRow = 0;
-    let nameIdx = 0, classIdx = 1, schoolIdx = 2;
-    const firstLower = rows[0].map(c => c.toLowerCase());
-    const looksLikeHeader = firstLower.some(h =>
-      h.includes('tên') || h.includes('name') || h.includes('học sinh') || h.includes('lớp') || h.includes('class')
+    let nameIdx = -1, hoDemIdx = -1, tenIdx = -1, classIdx = -1, schoolIdx = -1;
+    const firstNorm = rows[0].map(c => normalizeText(c));
+    const looksLikeHeader = firstNorm.some(h =>
+      h.includes('ten') || h.includes('name') || h.includes('hoc sinh') || h.includes('lop') || h.includes('class') || h === 'ho' || h.includes('ho dem') || h.includes('ho va ten')
     );
 
     if (looksLikeHeader) {
       startRow = 1;
-      const nIdx = firstLower.findIndex(h => h.includes('tên') || h.includes('name') || h.includes('học sinh'));
-      const cIdx = firstLower.findIndex(h => h.includes('lớp') || h.includes('lop') || h.includes('class'));
-      const sIdx = firstLower.findIndex(h => h.includes('trường') || h.includes('truong') || h.includes('school'));
-      if (nIdx !== -1) nameIdx = nIdx;
-      if (cIdx !== -1) classIdx = cIdx;
-      if (sIdx !== -1) schoolIdx = sIdx;
+      hoDemIdx = firstNorm.findIndex(h => h.includes('ho va ten dem') || h.includes('ho ten dem') || h.includes('ho dem') || h === 'ho' || h === 'ho lot');
+      tenIdx = firstNorm.findIndex(h => (h === 'ten' || h.includes('ten')) && !h.includes('ho') && !h.includes('dem') && !h.includes('lop') && !h.includes('truong') && !h.includes('file') && !h.includes('bai'));
+      nameIdx = firstNorm.findIndex(h => (h.includes('ho va ten') || h.includes('ten hoc sinh') || h.includes('hoc sinh') || h.includes('full name') || h.includes('student name') || h === 'name') && !h.includes('dem'));
+      classIdx = firstNorm.findIndex(h => h === 'lop' || h.includes('lop') || h.includes('class'));
+      schoolIdx = firstNorm.findIndex(h => h === 'truong' || h.includes('truong') || h.includes('school'));
+      if (nameIdx === -1 && hoDemIdx === -1 && tenIdx === -1) nameIdx = 0;
+      if (classIdx === -1) classIdx = (hoDemIdx !== -1 && tenIdx !== -1) ? Math.max(hoDemIdx, tenIdx) + 1 : 1;
     }
 
     const list = [];
     const seen = new Set();
     for (let i = startRow; i < rows.length; i++) {
       const cols = rows[i];
-      const name = (cols[nameIdx] || '').trim();
-      const cls = (cols[classIdx] || '').trim();
-      const school = (cols[schoolIdx] || '').trim();
+      if (!cols || cols.length < 2) continue;
+
+      let name = '';
+      let cls = '';
+      let school = '';
+
+      if (looksLikeHeader) {
+        if (nameIdx !== -1 && cols[nameIdx]) {
+          name = cols[nameIdx];
+        } else if (hoDemIdx !== -1 && tenIdx !== -1 && hoDemIdx !== tenIdx) {
+          name = `${cols[hoDemIdx] || ''} ${cols[tenIdx] || ''}`.trim();
+        } else if (tenIdx !== -1 && cols[tenIdx]) {
+          name = cols[tenIdx];
+        }
+        cls = classIdx !== -1 ? (cols[classIdx] || '') : '';
+        school = schoolIdx !== -1 ? (cols[schoolIdx] || '') : '';
+      } else {
+        // Bỏ qua cột STT số nguyên ở đầu nếu dán từ Excel (VD: 1 | Nguyễn Văn An | 5/2 | TH Châu Văn Liêm)
+        const offset = (cols.length >= 3 && /^\d+$/.test(cols[0])) ? 1 : 0;
+        const cLen = cols.length - offset;
+        // Hỗ trợ 4 cột không tiêu đề (Họ đệm, Tên, Lớp, Trường) hoặc 3 cột không tiêu đề (Họ đệm, Tên, Lớp)
+        const looksLikeClass = v => /^\d{1,2}\s*[\/A-Za-z.-]\s*[A-Za-z0-9]+$/.test(String(v || '').trim());
+        if (cLen >= 4 && looksLikeClass(cols[offset + 2])) {
+          name = `${cols[offset] || ''} ${cols[offset + 1] || ''}`.trim();
+          cls = cols[offset + 2] || '';
+          school = cols[offset + 3] || '';
+        } else if (cLen === 3 && !/\d/.test(cols[offset + 1] || '') && looksLikeClass(cols[offset + 2])) {
+          name = `${cols[offset] || ''} ${cols[offset + 1] || ''}`.trim();
+          cls = cols[offset + 2] || '';
+          school = '';
+        } else {
+          name = cols[offset] || '';
+          cls = cols[offset + 1] || '';
+          school = cols[offset + 2] || '';
+        }
+      }
+
+      name = String(name || '').trim().replace(/\s+/g, ' ');
+      cls = String(cls || '').trim();
+      school = String(school || defaultSchool).trim();
       if (!name || !cls) continue;
+
       const item = { name, class: cls, school };
       const k = makeStudentKey(item);
       if (seen.has(k)) continue;
@@ -708,7 +809,11 @@
         onStudentsUpdated();
       })
       .catch(err => {
-        showToast(`Không tải được data/students.csv (${err.message})`, 'error');
+        if (window.location.protocol === 'file:') {
+          showToast('Trình duyệt chặn đọc data/students.csv khi mở trực tiếp (file://). Hãy mở qua web/server hoặc bấm "Nhập hàng loạt → Chọn file students.csv".', 'warning');
+        } else {
+          showToast(`Không tải được data/students.csv (${err.message})`, 'error');
+        }
         appState.students = [];
         appState.studentsFromOverride = false;
         onStudentsUpdated();
@@ -748,6 +853,7 @@
       revertBtn.classList.add('hidden');
     }
 
+    populateSheetSelectDropdown();
     populateStudentFilterDropdowns();
     populateReportFilterDropdowns();
     updateDatalists();
@@ -1051,7 +1157,7 @@
     closeModal('studentModal');
   }
 
-  function exportStudentsCSV() {
+  function buildStudentsCSVContent() {
     const sorted = appState.students.slice().sort((a, b) => {
       const sCmp = viCollator.compare(a.school || '', b.school || '');
       if (sCmp !== 0) return sCmp;
@@ -1063,9 +1169,105 @@
     sorted.forEach(s => {
       lines.push(`${csvEscapeCell(s.name)}, ${csvEscapeCell(s.class)}, ${csvEscapeCell(s.school)}`);
     });
-    const content = '\uFEFF' + lines.join('\r\n') + '\r\n';
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+
+  function downloadStudentsCSVCopy() {
+    const content = buildStudentsCSVContent();
     triggerDownload('students.csv', content, 'text/csv;charset=utf-8');
-    showToast('Đã xuất file students.csv — chép đè vào thư mục data/ để áp dụng cho mọi máy.', 'success');
+    showToast(`Đã tải students.csv (${appState.students.length} HS) — chép đè vào thư mục data/students.csv (và push lên GitHub nếu chạy online).`, 'success');
+  }
+
+  async function exportStudentsCSV() {
+    const content = buildStudentsCSVContent();
+    const saveLbl = document.getElementById('btnSaveStudentsCsvLabel');
+    const copyBtn = document.getElementById('btnDownloadStudentsCopy');
+
+    // Ưu tiên ghi đè trực tiếp tệp data/students.csv qua File System Access API (Chrome/Edge trên localhost hoặc HTTPS)
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        let handle = appState.studentsFileHandle;
+        if (!handle) {
+          handle = await window.showSaveFilePicker({
+            suggestedName: 'students.csv',
+            types: [{ description: 'CSV File (UTF-8)', accept: { 'text/csv': ['.csv'] } }]
+          });
+        }
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        appState.studentsFileHandle = handle;
+        if (saveLbl) saveLbl.textContent = `Ghi thẳng ${handle.name || 'students.csv'}`;
+        if (copyBtn) copyBtn.classList.remove('hidden');
+        showToast(`Đã ghi trực tiếp ${appState.students.length} học sinh vào tệp "${handle.name || 'students.csv'}"! (Nếu chạy GitHub Pages, hãy push tệp lên repo.)`, 'success');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return;
+        }
+        // Nếu handle cũ bị thu hồi quyền hoặc trình duyệt chặn API, đặt lại handle và tải file về
+        appState.studentsFileHandle = null;
+        if (saveLbl) saveLbl.textContent = 'Lưu vào students.csv';
+      }
+    }
+
+    downloadStudentsCSVCopy();
+  }
+
+  function mergeStudentsFromRecords(records, opts) {
+    const options = opts || {};
+    const includeSampleSchool = !!options.includeSampleSchool;
+    const existingKeys = new Set(appState.students.map(makeStudentKey));
+    const addedBySchool = {};
+    let added = 0;
+
+    (records || []).forEach(r => {
+      const name = String(r.studentName || '').trim().replace(/\s+/g, ' ');
+      const cls = String(r.studentClass || '').trim();
+      const school = String(r.studentSchool || '').trim();
+      if (!name || !cls || !school) return;
+      if (!includeSampleSchool && normalizeText(school) === 'truong mau') return;
+      const item = { name, class: cls, school };
+      const k = makeStudentKey(item);
+      if (existingKeys.has(k)) return;
+      existingKeys.add(k);
+      appState.students.push(item);
+      added++;
+      addedBySchool[school] = (addedBySchool[school] || 0) + 1;
+    });
+
+    if (added > 0) {
+      persistStudentsOverride();
+      const breakdown = Object.entries(addedBySchool).map(([sch, cnt]) => `${sch}: +${cnt}`).join(' • ');
+      showToast(`Đã thêm ${added} học sinh từ Google Sheets (${breakdown}). Bấm "Lưu vào students.csv" để ghi vào file gốc.`, 'success');
+    } else if (!options.silentIfEmpty) {
+      showToast('Tất cả học sinh trên Google Sheets đã có trong danh sách hiện tại.', 'info');
+    }
+    return added;
+  }
+
+  async function syncStudentsFromGoogleSheets() {
+    const btn = document.getElementById('btnSyncStudentsFromSheet');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `${icon('loader', { size: 15, className: 'spin-icon' })} <span>Đang đồng bộ...</span>`;
+    }
+    try {
+      const records = await syncFromGoogleSheets({ silent: true, targetTab: '__ALL__' });
+      if (!records || records.length === 0) {
+        showToast('Không lấy được dữ liệu từ Google Sheets để đồng bộ học sinh.', 'warning');
+        return;
+      }
+      mergeStudentsFromRecords(records, { includeSampleSchool: false });
+    } catch (err) {
+      showToast(`Không đồng bộ được từ Google Sheets (${err && err.message ? err.message : 'lỗi mạng'}).`, 'warning');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+    }
   }
 
   /* =========================================================
@@ -1214,10 +1416,43 @@
     return sessions;
   }
 
-  function parseScoresCSV(csvText) {
-    const rows = parseRFC4180CSV(csvText);
-    if (rows.length < 2) return [];
+  function getLessonQuestionTotal(lessonId) {
+    if (!lessonId) return null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.LESSON_PREFIX + lessonId);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+          return parsed.questions.length;
+        }
+      }
+    } catch (e) {}
+    if (appState.currentLesson && appState.currentLesson.id === lessonId && Array.isArray(appState.currentLesson.questions) && appState.currentLesson.questions.length > 0) {
+      return appState.currentLesson.questions.length;
+    }
+    return KNOWN_LESSON_TOTALS[lessonId] || null;
+  }
 
+  function enrichScoreRecord(rec) {
+    if (!rec) return rec;
+    const resolved = resolveLessonAndModeFromFileName(rec.fileName, rec.lessonId, rec.mode);
+    const lessonId = rec.lessonId || resolved.lessonId;
+    const mode = rec.mode || resolved.mode || 'training';
+    let totalQuestions = (typeof rec.totalQuestions === 'number' && rec.totalQuestions > 0) ? rec.totalQuestions : null;
+    if (!totalQuestions && lessonId) {
+      totalQuestions = getLessonQuestionTotal(lessonId);
+    }
+    let percentage = (typeof rec.percentage === 'number' && !isNaN(rec.percentage)) ? rec.percentage : null;
+    if (percentage === null && typeof rec.score === 'number' && !isNaN(rec.score) && totalQuestions && totalQuestions > 0) {
+      percentage = Math.max(0, Math.min(100, Math.round((rec.score / totalQuestions) * 100)));
+    }
+    return Object.assign({}, rec, { lessonId, mode, totalQuestions, percentage });
+  }
+
+  function parseScoresRows(rows, defaultSchoolName) {
+    if (!Array.isArray(rows) || rows.length < 2) return [];
+
+    const fallbackSchool = String(defaultSchoolName || '').trim();
     const headers = rows[0].map(h => normalizeText(h));
     const findCol = (patterns, excludePatterns) => {
       const excludes = excludePatterns || [];
@@ -1235,13 +1470,13 @@
     const idxTen = findCol(['ten'], ['ho', 'dem', 'bai', 'lop', 'truong', 'file']);
     const idxFullName = findCol(['ho va ten', 'ten hoc sinh', 'hoc sinh', 'studentname', 'student name', 'full name'], ['dem']);
     const idxClass = findCol(['lop', 'class', 'studentclass']);
-    const idxFile = findCol(['bai', 'de', 'filename', 'file', 'ma bai', 'lesson', 'noi dung'], ['dem']);
+    const idxFile = findCol(['ten file', 'bai', 'de', 'filename', 'file', 'ma bai', 'lesson', 'noi dung'], ['dem']);
     const idxScore = findCol(['diem', 'score', 'so cau dung', 'dung', 'totalcorrect'], ['thoi diem']);
     const idxTotalQ = findCol(['tong cau', 'totalquestions', 'tong so cau']);
     const idxPct = findCol(['ty le', 'phan tram', 'percentage', '%']);
-    const idxDate = findCol(['ngay', 'datestr', 'date']);
-    const idxTime = findCol(['gio', 'timestr', 'thoi diem', 'luc']);
-    const idxDuration = findCol(['thoi gian lam', 'duration', 'thoi luong']);
+    const idxDate = findCol(['ngay lam', 'ngay', 'datestr', 'date']);
+    const idxTime = findCol(['gio lam', 'gio', 'timestr', 'thoi diem', 'luc']);
+    const idxDuration = findCol(['lam trong bao lau', 'thoi gian lam', 'duration', 'thoi luong', 'bao lau']);
 
     const records = [];
     for (let r = 1; r < rows.length; r++) {
@@ -1255,27 +1490,26 @@
         studentName = `${cols[idxHoDem] || ''} ${cols[idxTen] || ''}`.trim();
       } else if (idxTen !== -1 && cols[idxTen]) {
         studentName = cols[idxTen];
-      } else {
-        // Fallback theo thứ tự payload Google Apps Script: school, hoTenDem, ten, class, fileName, score, dateStr, timeStr, durationStr
-        if (cols.length >= 6) {
-          studentName = `${cols[1] || ''} ${cols[2] || ''}`.trim();
-        }
+      } else if (cols.length >= 6) {
+        studentName = `${cols[1] || ''} ${cols[2] || ''}`.trim();
       }
+      studentName = String(studentName || '').trim().replace(/\s+/g, ' ');
       if (!studentName) continue;
 
-      const studentSchool = idxSchool !== -1 ? (cols[idxSchool] || '') : (cols.length >= 6 ? cols[0] : '');
-      const studentClass = idxClass !== -1 ? (cols[idxClass] || '') : (cols.length >= 6 ? cols[3] : '');
-      const fileName = idxFile !== -1 ? (cols[idxFile] || '') : (cols.length >= 6 ? cols[4] : '');
-      const rawScore = idxScore !== -1 ? (cols[idxScore] || '') : (cols.length >= 6 ? cols[5] : '');
-      const rawDate = idxDate !== -1 ? (cols[idxDate] || '') : (cols.length >= 7 ? cols[6] : '');
-      const rawTime = idxTime !== -1 ? (cols[idxTime] || '') : (cols.length >= 8 ? cols[7] : '');
-      const rawDur = idxDuration !== -1 ? (cols[idxDuration] || '') : (cols.length >= 9 ? cols[8] : '');
-      const rawPct = idxPct !== -1 ? (cols[idxPct] || '') : '';
-      const rawTotalQ = idxTotalQ !== -1 ? (cols[idxTotalQ] || '') : '';
+      const rawSchool = idxSchool !== -1 ? (cols[idxSchool] || '') : (cols.length >= 6 ? cols[0] : '');
+      const studentSchool = String(rawSchool || fallbackSchool).trim();
+      const studentClass = String(idxClass !== -1 ? (cols[idxClass] || '') : (cols.length >= 6 ? cols[3] : '')).trim();
+      const fileName = String(idxFile !== -1 ? (cols[idxFile] || '') : (cols.length >= 6 ? cols[4] : '')).trim();
+      const rawScore = String(idxScore !== -1 ? (cols[idxScore] || '') : (cols.length >= 6 ? cols[5] : '')).trim();
+      const rawDate = String(idxDate !== -1 ? (cols[idxDate] || '') : (cols.length >= 7 ? cols[6] : '')).trim();
+      const rawTime = String(idxTime !== -1 ? (cols[idxTime] || '') : (cols.length >= 8 ? cols[7] : '')).trim();
+      const rawDur = String(idxDuration !== -1 ? (cols[idxDuration] || '') : (cols.length >= 10 ? cols[9] : (cols.length >= 9 ? cols[8] : ''))).trim();
+      const rawPct = String(idxPct !== -1 ? (cols[idxPct] || '') : '').trim();
+      const rawTotalQ = String(idxTotalQ !== -1 ? (cols[idxTotalQ] || '') : '').trim();
 
       let score = null;
       let totalQuestions = null;
-      const fracMatch = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+)$/.exec(rawScore.trim());
+      const fracMatch = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+)$/.exec(rawScore);
       if (fracMatch) {
         score = parseFloat(fracMatch[1]);
         totalQuestions = parseInt(fracMatch[2], 10);
@@ -1286,16 +1520,20 @@
         totalQuestions = parseInt(rawTotalQ, 10);
       }
 
+      const resolved = resolveLessonAndModeFromFileName(fileName, '', '');
+      if (!totalQuestions && resolved.lessonId) {
+        totalQuestions = getLessonQuestionTotal(resolved.lessonId);
+      }
+
       let percentage = null;
       if (rawPct) {
         const pVal = parseFloat(rawPct.replace('%', '').replace(',', '.').trim());
-        if (!isNaN(pVal)) percentage = Math.round(pVal);
+        if (!isNaN(pVal)) percentage = Math.max(0, Math.min(100, Math.round(pVal)));
       }
-      if (percentage === null && score !== null && totalQuestions) {
-        percentage = Math.round((score / totalQuestions) * 100);
+      if (percentage === null && score !== null && totalQuestions && totalQuestions > 0) {
+        percentage = Math.max(0, Math.min(100, Math.round((score / totalQuestions) * 100)));
       }
 
-      const resolved = resolveLessonAndModeFromFileName(fileName, '', '');
       const dateKey = parseDateKeyFromVN(rawDate);
       let tsMs = 0;
       if (dateKey) {
@@ -1306,43 +1544,108 @@
 
       records.push({
         source: 'sheet',
-        studentName: studentName.trim(),
-        studentClass: studentClass.trim(),
-        studentSchool: studentSchool.trim(),
+        sheetTab: fallbackSchool || studentSchool,
+        studentName,
+        studentClass,
+        studentSchool,
         lessonId: resolved.lessonId,
-        fileName: fileName.trim(),
+        fileName,
         mode: resolved.mode,
         score,
         totalQuestions,
         percentage,
         dateKey,
-        dateStr: rawDate.trim(),
-        timeStr: rawTime.trim(),
-        durationStr: rawDur.trim(),
+        dateStr: rawDate,
+        timeStr: rawTime,
+        durationStr: rawDur,
         timestampMs: tsMs || r
       });
     }
     return records;
   }
 
-  function syncFromGoogleSheets() {
-    const sheetId = (appState.settings.sheetId || DEFAULT_SHEET_ID).trim();
-    const sheetName = (appState.settings.sheetName || '').trim();
-    if (!sheetId) {
-      showToast('Chưa cấu hình Google Sheet ID trong phần Cài đặt.', 'error');
-      return;
+  function parseScoresCSV(csvText, defaultSchoolName) {
+    const delim = detectCSVDelimiter(csvText);
+    const rows = parseRFC4180CSV(csvText, delim);
+    return parseScoresRows(rows, defaultSchoolName);
+  }
+
+  function gvizJsonToRows(resp) {
+    if (!resp || resp.status === 'error' || !resp.table) {
+      const msg = resp && Array.isArray(resp.errors) && resp.errors[0]
+        ? (resp.errors[0].detailed_message || resp.errors[0].message)
+        : 'Không đọc được dữ liệu từ Google Sheets';
+      throw new Error(msg);
+    }
+    const cols = Array.isArray(resp.table.cols) ? resp.table.cols : [];
+    const headerRow = cols.map(c => String((c && (c.label || c.id)) || '').trim());
+    const dataRows = (Array.isArray(resp.table.rows) ? resp.table.rows : []).map(r => {
+      const cells = (r && Array.isArray(r.c)) ? r.c : [];
+      return cols.map((_, ci) => {
+        const cell = cells[ci];
+        if (!cell) return '';
+        if (cell.f !== undefined && cell.f !== null && cell.f !== '') return String(cell.f).trim();
+        if (cell.v !== undefined && cell.v !== null) return String(cell.v).trim();
+        return '';
+      });
+    }).filter(r => r.some(c => c !== ''));
+    return [headerRow, ...dataRows];
+  }
+
+  let gvizJsonpSeq = 0;
+  function loadGvizViaJSONP(sheetId, selectorParam) {
+    return new Promise((resolve, reject) => {
+      const cbName = `__ic3GvizCb_${Date.now()}_${++gvizJsonpSeq}`;
+      const script = document.createElement('script');
+      let settled = false;
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        if (script.parentNode) script.parentNode.removeChild(script);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      };
+
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('Hết thời gian kết nối Google Sheets'));
+      }, 15000);
+
+      window[cbName] = function (resp) {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        try {
+          resolve(gvizJsonToRows(resp));
+        } catch (err) {
+          reject(err);
+        }
+      };
+
+      const query = selectorParam ? `&${selectorParam}` : '';
+      script.src = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=responseHandler:${cbName}${query}&_=${Date.now()}`;
+      script.async = true;
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('Không thể tải Google Sheets (kiểm tra mạng hoặc quyền xem công khai)'));
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function fetchGvizRows(sheetId, selectorParam) {
+    const query = selectorParam ? `&${selectorParam}` : '';
+    const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv${query}`;
+
+    // Khi mở trực tiếp qua file://, dùng JSONP ngay để tránh lỗi CORS Origin: null
+    if (window.location.protocol === 'file:') {
+      return loadGvizViaJSONP(sheetId, selectorParam);
     }
 
-    const btn = document.getElementById('btnSyncGoogleSheet');
-    const prevHtml = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `${icon('loader', { size: 15, className: 'spin-icon' })} <span>Đang đồng bộ...</span>`;
-
-    const url = sheetName
-      ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheetName)}`
-      : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv`;
-
-    fetch(url)
+    return fetch(csvUrl, { cache: 'no-store' })
       .then(res => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.text();
@@ -1351,22 +1654,352 @@
         if (/<!doctype html|<html/i.test(csvText.slice(0, 300))) {
           throw new Error('Google Sheet chưa bật quyền xem công khai');
         }
-        const records = parseScoresCSV(csvText);
-        saveImportedScores({
-          sourceLabel: 'Google Sheets',
-          syncedAt: new Date().toLocaleString('vi-VN'),
-          records
-        });
-        showToast(`Đã đồng bộ ${records.length} lượt nộp từ Google Sheets.`, 'success');
-        renderReport();
+        return parseRFC4180CSV(csvText, ',');
       })
       .catch(err => {
+        if (err && /quyền xem công khai/i.test(err.message)) throw err;
+        // Fallback tự động sang JSONP nếu fetch bị CORS/mạng chặn
+        return loadGvizViaJSONP(sheetId, selectorParam);
+      });
+  }
+
+  function buildRowsFingerprint(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) return '';
+    const head = rows.slice(0, 5).map(r => r.join('|')).join('\n');
+    const tail = rows.length > 5 ? rows.slice(-2).map(r => r.join('|')).join('\n') : '';
+    return `${rows.length}::${head}::${tail}`;
+  }
+
+  function getConfiguredSheetTabs() {
+    const sheetId = (appState.settings.sheetId || DEFAULT_SHEET_ID).trim();
+    const rawCustom = (appState.settings.sheetName || '').trim();
+    const tabs = [];
+    const seen = new Set();
+
+    const addTab = (name, gid, isDefaultAll) => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      const key = normalizeText(clean);
+      if (seen.has(key)) return;
+      seen.add(key);
+      tabs.push({ name: clean, gid: gid || '', includeInAll: isDefaultAll !== false });
+    };
+
+    if (rawCustom) {
+      rawCustom.split(/[,;\n]+/).forEach(part => {
+        const clean = part.trim();
+        if (!clean) return;
+        const known = [...DEFAULT_SHEET_TABS, ...OPTIONAL_SHEET_TABS].find(t => normalizeText(t.name) === normalizeText(clean));
+        addTab(clean, sheetId === DEFAULT_SHEET_ID && known ? known.gid : '', true);
+      });
+    }
+
+    if (sheetId === DEFAULT_SHEET_ID) {
+      DEFAULT_SHEET_TABS.forEach(t => addTab(t.name, t.gid, true));
+    }
+
+    // Tự động nhận thêm sheet trùng tên với các trường đang có trong danh sách học sinh
+    getUniqueSchools().forEach(sch => {
+      const isSample = normalizeText(sch) === 'truong mau';
+      addTab(sch, '', !isSample);
+    });
+
+    if (sheetId === DEFAULT_SHEET_ID) {
+      OPTIONAL_SHEET_TABS.forEach(t => addTab(t.name, t.gid, false));
+    }
+
+    return tabs;
+  }
+
+  function populateSheetSelectDropdown() {
+    const sel = document.getElementById('repSheetSelect');
+    if (!sel) return;
+    const prev = sel.value || '__ALL__';
+    const tabs = getConfiguredSheetTabs();
+    const allCount = tabs.filter(t => t.includeInAll).length;
+
+    let html = `<option value="__ALL__">Tất cả sheet (${allCount > 0 ? allCount : 'mặc định'})</option>`;
+    tabs.forEach(t => {
+      const tag = t.includeInAll ? '' : ' (mẫu)';
+      html += `<option value="${escapeHTML(t.name)}">Sheet: ${escapeHTML(t.name)}${tag}</option>`;
+    });
+    sel.innerHTML = html;
+
+    const validValues = new Set(['__ALL__', ...tabs.map(t => t.name)]);
+    sel.value = validValues.has(prev) ? prev : '__ALL__';
+  }
+
+  async function fetchSingleSheetTab(sheetId, tabSpec, defaultTabFingerprint) {
+    let rows = null;
+    if (tabSpec && tabSpec.name) {
+      rows = await fetchGvizRows(sheetId, `sheet=${encodeURIComponent(tabSpec.name)}`);
+      let fp = buildRowsFingerprint(rows);
+      // Google gviz lặng lẽ trả về tab đầu tiên nếu không khớp tên sheet -> thử lại bằng gid nếu có
+      if (defaultTabFingerprint && fp === defaultTabFingerprint && tabSpec.gid) {
+        const byGid = await fetchGvizRows(sheetId, `gid=${encodeURIComponent(tabSpec.gid)}`);
+        if (byGid && byGid.length > 0) {
+          rows = byGid;
+          fp = buildRowsFingerprint(rows);
+        }
+      }
+      return { rows, fingerprint: fp };
+    }
+    rows = await fetchGvizRows(sheetId, '');
+    return { rows, fingerprint: buildRowsFingerprint(rows) };
+  }
+
+  function deduplicateScoreRecords(list) {
+    const out = [];
+    const seen = new Set();
+    (list || []).forEach(r => {
+      const enriched = enrichScoreRecord(r);
+      const k = `${normalizeText(enriched.studentSchool)}|${normalizeText(enriched.studentClass)}|${normalizeText(enriched.studentName)}|${enriched.lessonId || enriched.fileName}|${enriched.mode}|${enriched.dateKey}|${enriched.timeStr}|${enriched.score}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push(enriched);
+    });
+    return out;
+  }
+
+  async function syncFromGoogleSheets(options) {
+    const opts = options || {};
+    const silent = !!opts.silent;
+    const sheetId = (appState.settings.sheetId || DEFAULT_SHEET_ID).trim();
+    if (!sheetId) {
+      if (!silent) showToast('Chưa cấu hình Google Sheet ID trong phần Cài đặt.', 'error');
+      return [];
+    }
+    if (appState.isSyncingSheet) return appState.importedScores.records || [];
+    appState.isSyncingSheet = true;
+
+    const sheetSel = document.getElementById('repSheetSelect');
+    const selectedTabVal = opts.targetTab || (sheetSel ? sheetSel.value : '__ALL__') || '__ALL__';
+    const allTabs = getConfiguredSheetTabs();
+
+    const btn = document.getElementById('btnSyncGoogleSheet');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = `${icon('loader', { size: 15, className: 'spin-icon' })} <span>Đang đồng bộ...</span>`;
+    }
+
+    try {
+      let targetTabs = [];
+      let isMulti = false;
+      if (selectedTabVal === '__ALL__') {
+        targetTabs = allTabs.filter(t => t.includeInAll);
+        isMulti = targetTabs.length > 1;
+      } else {
+        const found = allTabs.find(t => t.name === selectedTabVal);
+        targetTabs = [found || { name: selectedTabVal, gid: '', includeInAll: true }];
+      }
+
+      const mergedRecords = [];
+      const tabCounts = [];
+
+      if (targetTabs.length === 0) {
+        const res = await fetchSingleSheetTab(sheetId, null, '');
+        const recs = parseScoresRows(res.rows, '');
+        mergedRecords.push(...recs);
+        tabCounts.push({ name: 'Sheet mặc định', count: recs.length });
+      } else if (!isMulti) {
+        const tab = targetTabs[0];
+        const res = await fetchSingleSheetTab(sheetId, tab, '');
+        const recs = parseScoresRows(res.rows, tab.name);
+        // Nếu người dùng chọn riêng 1 sheet nhưng sheet đó trả về dữ liệu của trường khác (gviz fallback về tab 1)
+        const expectedNorm = normalizeText(tab.name);
+        const hasExpectedSchool = recs.some(r => normalizeText(r.studentSchool) === expectedNorm);
+        if (recs.length > 0 && !hasExpectedSchool && tab.gid) {
+          const byGidRows = await fetchGvizRows(sheetId, `gid=${encodeURIComponent(tab.gid)}`);
+          const gidRecs = parseScoresRows(byGidRows, tab.name);
+          mergedRecords.push(...gidRecs);
+          tabCounts.push({ name: tab.name, count: gidRecs.length });
+        } else {
+          mergedRecords.push(...recs);
+          tabCounts.push({ name: tab.name, count: recs.length });
+        }
+      } else {
+        // Lấy tab mặc định trước làm dấu vân tay chống trùng do Google gviz fallback về tab 1 khi tên sheet chưa tồn tại
+        const firstTab = targetTabs[0];
+        const firstRes = await fetchSingleSheetTab(sheetId, firstTab, '');
+        const firstFp = firstRes.fingerprint;
+        const firstRecs = parseScoresRows(firstRes.rows, firstTab.name);
+        if (firstRecs.length > 0) {
+          mergedRecords.push(...firstRecs);
+          tabCounts.push({ name: firstTab.name, count: firstRecs.length });
+        }
+        const seenFingerprints = new Set([firstFp]);
+
+        const restResults = await Promise.allSettled(
+          targetTabs.slice(1).map(tab =>
+            fetchSingleSheetTab(sheetId, tab, firstFp).then(res => ({ tab, res }))
+          )
+        );
+
+        restResults.forEach(item => {
+          if (item.status !== 'fulfilled' || !item.value) return;
+          const { tab, res } = item.value;
+          if (!res || !res.rows || res.rows.length < 2) return;
+          if (seenFingerprints.has(res.fingerprint)) return;
+          const recs = parseScoresRows(res.rows, tab.name);
+          if (recs.length === 0) return;
+          // Kiểm tra tránh trùng khi gviz fallback về tab khác
+          const tabNorm = normalizeText(tab.name);
+          const firstSchoolNorm = firstRecs[0] ? normalizeText(firstRecs[0].studentSchool) : '';
+          const returnedSchoolNorm = normalizeText(recs[0].studentSchool);
+          if (firstSchoolNorm && returnedSchoolNorm === firstSchoolNorm && tabNorm !== firstSchoolNorm) {
+            return;
+          }
+          seenFingerprints.add(res.fingerprint);
+          mergedRecords.push(...recs);
+          tabCounts.push({ name: tab.name, count: recs.length });
+        });
+      }
+
+      const deduped = deduplicateScoreRecords(mergedRecords);
+      const breakdownText = tabCounts.map(t => `${t.name}: ${t.count}`).join(' • ');
+      const sourceLabel = tabCounts.length > 1
+        ? `Google Sheets (${breakdownText})`
+        : `Google Sheets — ${tabCounts[0] ? tabCounts[0].name : 'Mặc định'}`;
+
+      saveImportedScores({
+        sourceLabel,
+        tabCounts,
+        syncedAt: new Date().toLocaleString('vi-VN'),
+        syncedAtMs: Date.now(),
+        records: deduped
+      });
+
+      populateReportFilterDropdowns();
+
+      // Nếu người dùng chọn đồng bộ riêng 1 sheet (VD: TH Châu Văn Liêm), tự động chuyển bộ lọc Trường sang đúng trường đó
+      if (selectedTabVal !== '__ALL__') {
+        const schSel = document.getElementById('repSchool');
+        if (schSel) {
+          const matchOpt = Array.from(schSel.options).find(o => normalizeText(o.value) === normalizeText(selectedTabVal));
+          if (matchOpt) {
+            schSel.value = matchOpt.value;
+            populateReportClassSelect();
+          }
+        }
+      }
+
+      renderReport();
+      if (!silent) {
+        const detail = breakdownText ? ` (${breakdownText})` : '';
+        showToast(`Đã đồng bộ ${deduped.length} lượt nộp từ Google Sheets${detail}.`, 'success');
+      }
+      return deduped;
+    } catch (err) {
+      if (!silent) {
         showToast(`Không đồng bộ trực tiếp được (${err.message}). Hãy tải CSV từ Google Sheets rồi bấm "Nhập CSV điểm".`, 'warning');
-      })
-      .finally(() => {
+      }
+      return [];
+    } finally {
+      appState.isSyncingSheet = false;
+      if (btn) {
         btn.disabled = false;
         btn.innerHTML = prevHtml;
-      });
+      }
+    }
+  }
+
+  function getAllCombinedScoreRecords() {
+    const localRecs = loadLocalSubmissionRecords();
+    const importedRecs = (appState.importedScores && Array.isArray(appState.importedScores.records))
+      ? appState.importedScores.records
+      : [];
+    return {
+      localRecs,
+      importedRecs,
+      combined: deduplicateScoreRecords([...importedRecs, ...localRecs])
+    };
+  }
+
+  function getReportSchools() {
+    const set = new Map();
+    const add = s => {
+      const clean = String(s || '').trim();
+      if (!clean) return;
+      const k = normalizeText(clean);
+      if (!set.has(k)) set.set(k, clean);
+    };
+    appState.students.forEach(s => add(s.school));
+    const { combined } = getAllCombinedScoreRecords();
+    combined.forEach(r => add(r.studentSchool));
+    loadActiveInProgressSessions().forEach(ses => add(ses.studentSchool));
+    return [...set.values()].sort((a, b) => viCollator.compare(a, b));
+  }
+
+  function getReportClasses(schoolFilter) {
+    const schNorm = normalizeText(schoolFilter || '');
+    const set = new Map();
+    const add = (cls, sch) => {
+      const clean = String(cls || '').trim();
+      if (!clean) return;
+      if (schNorm && normalizeText(sch || '') !== schNorm) return;
+      const k = normalizeText(clean);
+      if (!set.has(k)) set.set(k, clean);
+    };
+    appState.students.forEach(s => add(s.class, s.school));
+    const { combined } = getAllCombinedScoreRecords();
+    combined.forEach(r => add(r.studentClass, r.studentSchool));
+    loadActiveInProgressSessions().forEach(ses => add(ses.studentClass, ses.studentSchool));
+    return [...set.values()].sort(compareClassNames);
+  }
+
+  function getMergedClassRoster(school, cls, combined, activeSessions) {
+    const schNorm = normalizeText(school || '');
+    const clsNorm = normalizeText(cls || '');
+    const roster = [];
+    const seen = new Set();
+
+    appState.students.forEach(s => {
+      if (schNorm && normalizeText(s.school) !== schNorm) return;
+      if (clsNorm && normalizeText(s.class) !== clsNorm) return;
+      const k = makeStudentKey(s);
+      if (seen.has(k)) return;
+      seen.add(k);
+      roster.push({ name: s.name, class: s.class, school: s.school, fromSheetOnly: false });
+    });
+
+    const addExtra = (name, c, sch) => {
+      const cleanName = String(name || '').trim().replace(/\s+/g, ' ');
+      const cleanCls = String(c || '').trim();
+      const cleanSch = String(sch || '').trim();
+      if (!cleanName || !cleanCls) return;
+      if (schNorm && normalizeText(cleanSch) !== schNorm) return;
+      if (clsNorm && normalizeText(cleanCls) !== clsNorm) return;
+      const candidate = { name: cleanName, class: cleanCls, school: cleanSch, fromSheetOnly: true };
+      const k = makeStudentKey(candidate);
+      if (seen.has(k)) return;
+      seen.add(k);
+      roster.push(candidate);
+    };
+
+    (combined || []).forEach(r => addExtra(r.studentName, r.studentClass, r.studentSchool));
+    (activeSessions || []).forEach(ses => addExtra(ses.studentName, ses.studentClass, ses.studentSchool));
+
+    return roster.sort(compareStudentsByGivenName);
+  }
+
+  function getMissingSheetStudents(importedRecs) {
+    const existingKeys = new Set(appState.students.map(makeStudentKey));
+    const missing = [];
+    const seen = new Set();
+    (importedRecs || []).forEach(r => {
+      const name = String(r.studentName || '').trim().replace(/\s+/g, ' ');
+      const cls = String(r.studentClass || '').trim();
+      const school = String(r.studentSchool || '').trim();
+      if (!name || !cls || !school) return;
+      if (normalizeText(school) === 'truong mau') return;
+      const item = { name, class: cls, school };
+      const k = makeStudentKey(item);
+      if (existingKeys.has(k) || seen.has(k)) return;
+      seen.add(k);
+      missing.push(item);
+    });
+    return missing;
   }
 
   function populateReportFilterDropdowns() {
@@ -1376,10 +2009,11 @@
     if (!schSel || !clsSel || !lesSel) return;
 
     const prevSch = schSel.value;
-    const schools = getUniqueSchools();
+    const schools = getReportSchools();
     schSel.innerHTML = (schools.length > 1 ? `<option value="">Tất cả trường</option>` : '') +
       schools.map(s => `<option value="${escapeHTML(s)}">${escapeHTML(s)}</option>`).join('');
-    if (schools.includes(prevSch)) schSel.value = prevSch;
+    if (prevSch && schools.includes(prevSch)) schSel.value = prevSch;
+    else if (prevSch === '' && schools.length > 1 && schSel.dataset.userSelectedAll === '1') schSel.value = '';
     else if (schools.length > 0) schSel.value = schools[0];
 
     populateReportClassSelect();
@@ -1396,13 +2030,31 @@
     if (prevLes && (prevLes === 'all' || lessonIds.includes(prevLes))) {
       lesSel.value = prevLes;
     }
+
+    const scopeSel = document.getElementById('repMatrixScope');
+    if (scopeSel) {
+      const prevScope = scopeSel.value || 'active';
+      const c1 = lessonIds.filter(id => Number(manifest[id].level) === 1).length;
+      const c2 = lessonIds.filter(id => Number(manifest[id].level) === 2).length;
+      const c3 = lessonIds.filter(id => Number(manifest[id].level) === 3).length;
+      scopeSel.innerHTML = [
+        `<option value="active">Chỉ các bài lớp đã làm (tự động)</option>`,
+        c1 > 0 ? `<option value="lv1">Cấp độ 1 (LV1 — ${c1} bài)</option>` : '',
+        c2 > 0 ? `<option value="lv2">Cấp độ 2 (LV2 — ${c2} bài)</option>` : '',
+        c3 > 0 ? `<option value="lv3">Cấp độ 3 (LV3 — ${c3} bài)</option>` : '',
+        `<option value="all">Tất cả bộ đề đang mở (${lessonIds.length} bài)</option>`
+      ].filter(Boolean).join('');
+      if (Array.from(scopeSel.options).some(o => o.value === prevScope)) {
+        scopeSel.value = prevScope;
+      }
+    }
   }
 
   function populateReportClassSelect() {
     const sch = document.getElementById('repSchool').value;
     const clsSel = document.getElementById('repClass');
     const prevCls = clsSel.value;
-    const classes = getUniqueClasses(sch);
+    const classes = getReportClasses(sch);
     if (classes.length === 0) {
       clsSel.innerHTML = '<option value="">-- Không có lớp --</option>';
       return;
@@ -1598,7 +2250,7 @@
     const badge = document.getElementById('chartClassesBadge');
     if (!mount) return;
 
-    const classes = getUniqueClasses(school);
+    const classes = getReportClasses(school);
     if (badge) badge.textContent = `${classes.length} lớp`;
     if (classes.length === 0) {
       mount.innerHTML = `<div class="chart-empty">Chưa có danh sách lớp để so sánh.</div>`;
@@ -1614,6 +2266,7 @@
     });
 
     const filteredActive = activeSessions.filter(ses => {
+      if (school && ses.studentSchool && normalizeText(ses.studentSchool) !== normalizeText(school)) return false;
       if (lessonFilter !== 'all' && ses.lessonId !== lessonFilter) return false;
       if (modeFilter !== 'all' && ses.mode !== modeFilter) return false;
       if (!matchesDateFilter(ses.dateKey, dateRange, customDate)) return false;
@@ -1621,7 +2274,7 @@
     });
 
     const cards = classes.map(cls => {
-      const clsStudents = appState.students.filter(s => (!school || s.school === school) && s.class === cls);
+      const clsStudents = getMergedClassRoster(school, cls, combined, activeSessions);
       const clsNorm = normalizeText(cls);
       let done = 0;
       let doing = 0;
@@ -1629,13 +2282,21 @@
 
       clsStudents.forEach(st => {
         const stNorm = normalizeText(st.name);
-        const subs = filteredSubs.filter(r => normalizeText(r.studentName) === stNorm && (!r.studentClass || normalizeText(r.studentClass) === clsNorm));
+        const stSchNorm = normalizeText(st.school);
+        const subs = filteredSubs.filter(r =>
+          normalizeText(r.studentName) === stNorm &&
+          (!r.studentClass || normalizeText(r.studentClass) === clsNorm) &&
+          (!r.studentSchool || !stSchNorm || normalizeText(r.studentSchool) === stSchNorm)
+        );
         if (subs.length > 0) {
           done++;
           const best = subs.reduce((acc, cur) => (cur.percentage != null && cur.percentage > acc ? cur.percentage : acc), -1);
           if (best >= 0) pcts.push(best);
         } else {
-          const act = filteredActive.some(a => normalizeText(a.studentName) === stNorm && (!a.studentClass || normalizeText(a.studentClass) === clsNorm));
+          const act = filteredActive.some(a =>
+            normalizeText(a.studentName) === stNorm &&
+            (!a.studentClass || normalizeText(a.studentClass) === clsNorm)
+          );
           if (act) doing++;
         }
       });
@@ -1719,8 +2380,444 @@
     });
   }
 
-  function renderReport() {
+  function compareLessonMeta(a, b) {
+    const lvDiff = (Number(a.level) || 99) - (Number(b.level) || 99);
+    if (lvDiff !== 0) return lvDiff;
+    const rank = code => {
+      const u = String(code || '').toUpperCase();
+      if (u.startsWith('OT')) return 1;
+      if (u.startsWith('GM')) return 2;
+      return 3;
+    };
+    const rDiff = rank(a.code) - rank(b.code);
+    if (rDiff !== 0) return rDiff;
+    return viCollator.compare(String(a.code || a.id), String(b.code || b.id));
+  }
+
+  function inferLevelFromClassName(cls) {
+    const m = /^(\d+)/.exec(String(cls || '').trim());
+    if (!m) return null;
+    const g = parseInt(m[1], 10);
+    if (g === 3) return 1;
+    if (g === 4) return 2;
+    if (g === 5) return 3;
+    return null;
+  }
+
+  function pickPreferredSubmission(list, scorePolicy) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    return list.slice().sort((a, b) => {
+      if (scorePolicy === 'highest') {
+        const pa = a.percentage != null ? a.percentage : (a.score != null ? a.score : -1);
+        const pb = b.percentage != null ? b.percentage : (b.score != null ? b.score : -1);
+        if (pb !== pa) return pb - pa;
+        const sa = a.score != null ? a.score : -1;
+        const sb = b.score != null ? b.score : -1;
+        if (sb !== sa) return sb - sa;
+      }
+      return (b.timestampMs || 0) - (a.timestampMs || 0);
+    })[0];
+  }
+
+  function getMatrixLessonColumns(scope, cls, classSubs, classActive) {
+    const manifest = getMergedManifest();
+    const map = new Map();
+
+    Object.keys(manifest).forEach(id => {
+      const m = manifest[id];
+      if (!m || !m.available) return;
+      map.set(id, {
+        id,
+        level: Number(m.level) || 0,
+        code: String(m.code || id).toUpperCase(),
+        name: m.name || m.code || id,
+        maxScore: getLessonQuestionTotal(id)
+      });
+    });
+
+    const activeIds = new Set();
+    const registerSeen = rec => {
+      const lid = rec && rec.lessonId ? rec.lessonId : '';
+      if (!lid) return;
+      activeIds.add(lid);
+      if (!map.has(lid)) {
+        const mLv = /^lv(\d+)_(.+)$/i.exec(lid);
+        map.set(lid, {
+          id: lid,
+          level: mLv ? parseInt(mLv[1], 10) : 0,
+          code: mLv ? mLv[2].toUpperCase() : lid.toUpperCase(),
+          name: lid.toUpperCase(),
+          maxScore: (rec.totalQuestions > 0 ? rec.totalQuestions : null) || getLessonQuestionTotal(lid)
+        });
+      }
+    };
+    (classSubs || []).forEach(registerSeen);
+    (classActive || []).forEach(registerSeen);
+
+    const allCols = [...map.values()].sort(compareLessonMeta);
+
+    if (scope === 'lv1') return allCols.filter(c => c.level === 1);
+    if (scope === 'lv2') return allCols.filter(c => c.level === 2);
+    if (scope === 'lv3') return allCols.filter(c => c.level === 3);
+    if (scope === 'all') return allCols;
+
+    // scope === 'active': ưu tiên hiển thị các bộ đề lớp đã có lượt nộp/đang làm
+    const activeCols = allCols.filter(c => activeIds.has(c.id));
+    if (activeCols.length > 0) return activeCols;
+
+    // Nếu lớp chưa có lượt nào, hiển thị gọn các bộ đề đúng khối lớp (3→LV1, 4→LV2, 5→LV3)
+    const guessedLv = inferLevelFromClassName(cls);
+    if (guessedLv) {
+      const lvCols = allCols.filter(c => c.level === guessedLv);
+      if (lvCols.length > 0) return lvCols;
+    }
+    return allCols;
+  }
+
+  function setReportViewMode(mode, opts) {
+    const nextMode = mode === 'matrix' ? 'matrix' : 'single';
+    appState.reportViewMode = nextMode;
+
+    if (opts && opts.lessonId) {
+      const lesSel = document.getElementById('repLesson');
+      if (lesSel && Array.from(lesSel.options).some(o => o.value === opts.lessonId)) {
+        lesSel.value = opts.lessonId;
+      }
+    }
+
+    document.querySelectorAll('[data-rep-view]').forEach(btn => {
+      const active = btn.getAttribute('data-rep-view') === nextMode;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+
+    const lessonWrap = document.getElementById('repLessonWrap');
+    const scopeWrap = document.getElementById('repMatrixScopeWrap');
+    const hintNote = document.getElementById('matrixHintNote');
+    if (lessonWrap) lessonWrap.classList.toggle('hidden', nextMode === 'matrix');
+    if (scopeWrap) scopeWrap.classList.toggle('hidden', nextMode !== 'matrix');
+    if (hintNote) hintNote.classList.toggle('hidden', nextMode !== 'matrix');
+
+    const lblDone = document.getElementById('pillLabelDone');
+    const lblDoing = document.getElementById('pillLabelDoing');
+    const lblMiss = document.getElementById('pillLabelMiss');
+    if (lblDone) lblDone.textContent = nextMode === 'matrix' ? 'Đủ tất cả bài' : 'Đã hoàn thành';
+    if (lblDoing) lblDoing.textContent = nextMode === 'matrix' ? 'Xong một phần' : 'Đang làm dở';
+    if (lblMiss) lblMiss.textContent = nextMode === 'matrix' ? 'Còn thiếu bài' : 'Chưa hoàn thành';
+
+    if (!opts || opts.skipRender !== true) {
+      renderReport();
+    }
+  }
+
+  function renderMatrixReport(ctx) {
+    const { school, cls, modeFilter, dateRange, customDate, scorePolicy, roster, combined, activeSessions } = ctx;
+    const table = document.getElementById('reportTable');
+    const thead = document.getElementById('reportTableHead');
     const tbody = document.getElementById('reportTableBody');
+    const tfoot = document.getElementById('reportTableFoot');
+    const scopeEl = document.getElementById('repMatrixScope');
+    const scope = (scopeEl && scopeEl.value) || 'active';
+
+    const schNorm = normalizeText(school || '');
+    const clsNorm = normalizeText(cls || '');
+
+    const classSubs = combined.filter(rec => {
+      if (schNorm && rec.studentSchool && normalizeText(rec.studentSchool) !== schNorm) return false;
+      if (clsNorm && rec.studentClass && normalizeText(rec.studentClass) !== clsNorm) return false;
+      if (modeFilter !== 'all' && rec.mode !== modeFilter) return false;
+      if (!matchesDateFilter(rec.dateKey, dateRange, customDate)) return false;
+      return true;
+    });
+
+    const classActive = activeSessions.filter(ses => {
+      if (schNorm && ses.studentSchool && normalizeText(ses.studentSchool) !== schNorm) return false;
+      if (clsNorm && ses.studentClass && normalizeText(ses.studentClass) !== clsNorm) return false;
+      if (modeFilter !== 'all' && ses.mode !== modeFilter) return false;
+      if (!matchesDateFilter(ses.dateKey, dateRange, customDate)) return false;
+      return true;
+    });
+
+    const columns = getMatrixLessonColumns(scope, cls, classSubs, classActive);
+    const colCount = columns.length;
+    const colStats = {};
+    columns.forEach(col => {
+      colStats[col.id] = { done: 0, pctSum: 0, pctCount: 0, scoreSum: 0, scoreCount: 0 };
+    });
+
+    const allCompletedEntriesForChart = [];
+    const rows = roster.map((student, index) => {
+      const sNameNorm = normalizeText(student.name);
+      const sClassNorm = normalizeText(student.class);
+      const sSchoolNorm = normalizeText(student.school);
+
+      const stuSubs = classSubs.filter(rec =>
+        normalizeText(rec.studentName) === sNameNorm &&
+        (!rec.studentClass || normalizeText(rec.studentClass) === sClassNorm) &&
+        (!rec.studentSchool || !sSchoolNorm || normalizeText(rec.studentSchool) === sSchoolNorm)
+      );
+      const stuAct = classActive.filter(ses =>
+        normalizeText(ses.studentName) === sNameNorm &&
+        (!ses.studentClass || normalizeText(ses.studentClass) === sClassNorm)
+      );
+
+      const cells = {};
+      let completedCount = 0;
+      let inProgressCount = 0;
+      let totalAttempts = 0;
+      const pctVals = [];
+      let rawScoreSum = 0;
+      let rawMaxSum = 0;
+      const missingCols = [];
+
+      columns.forEach(col => {
+        const subs = stuSubs.filter(r => r.lessonId === col.id);
+        const acts = stuAct.filter(a => a.lessonId === col.id);
+        if (subs.length > 0) {
+          const chosen = pickPreferredSubmission(subs, scorePolicy);
+          completedCount++;
+          totalAttempts += subs.length;
+          colStats[col.id].done++;
+          if (chosen && typeof chosen.percentage === 'number' && !isNaN(chosen.percentage)) {
+            pctVals.push(chosen.percentage);
+            colStats[col.id].pctSum += chosen.percentage;
+            colStats[col.id].pctCount++;
+          }
+          if (chosen && typeof chosen.score === 'number' && !isNaN(chosen.score)) {
+            rawScoreSum += chosen.score;
+            colStats[col.id].scoreSum += chosen.score;
+            colStats[col.id].scoreCount++;
+            const denom = chosen.totalQuestions || col.maxScore || 0;
+            if (denom > 0) rawMaxSum += denom;
+          }
+          allCompletedEntriesForChart.push({ chosen });
+          cells[col.id] = { status: 'completed', chosen, attempts: subs.length, activeInfo: null };
+        } else if (acts.length > 0) {
+          inProgressCount++;
+          const latestAct = acts.slice().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0];
+          missingCols.push(col);
+          cells[col.id] = { status: 'in_progress', chosen: null, attempts: 0, activeInfo: latestAct };
+        } else {
+          missingCols.push(col);
+          cells[col.id] = { status: 'not_started', chosen: null, attempts: 0, activeInfo: null };
+        }
+      });
+
+      let status = 'not_started';
+      if (colCount > 0 && completedCount === colCount) status = 'completed';
+      else if (completedCount > 0 || inProgressCount > 0) status = 'in_progress';
+
+      const avgPct = pctVals.length > 0
+        ? Math.round(pctVals.reduce((a, b) => a + b, 0) / pctVals.length)
+        : null;
+      const { hoTenDem, ten } = splitVietnameseName(student.name);
+
+      return {
+        stt: index + 1,
+        student,
+        hoTenDem,
+        ten,
+        status,
+        cells,
+        completedCount,
+        inProgressCount,
+        totalCols: colCount,
+        missingCols,
+        totalAttempts,
+        avgPct,
+        rawScoreSum,
+        rawMaxSum
+      };
+    });
+
+    appState.lastMatrixData = { school, cls, scope, modeFilter, columns, rows, colStats };
+    appState.lastReportRows = rows;
+
+    // Cập nhật KPI cho chế độ bảng điểm tổng hợp
+    const total = rows.length;
+    const fullDoneRows = rows.filter(r => r.status === 'completed');
+    const partialRows = rows.filter(r => r.status === 'in_progress');
+    const zeroRows = rows.filter(r => r.status === 'not_started');
+    const missingAnyCount = partialRows.length + zeroRows.length;
+    const totalCellSlots = total * colCount;
+    const totalCellsDone = rows.reduce((acc, r) => acc + r.completedCount, 0);
+    const cellDonePct = totalCellSlots > 0 ? Math.round((totalCellsDone / totalCellSlots) * 100) : 0;
+
+    document.getElementById('kpiTotal').textContent = String(total);
+    document.getElementById('kpiClassLabel').textContent = cls ? `Lớp ${cls} • ${colCount} bộ đề` : 'Chưa có lớp';
+    document.getElementById('kpiCompleted').textContent = String(fullDoneRows.length);
+    document.getElementById('kpiCompletedPct').textContent = totalCellSlots > 0
+      ? `Đủ ${colCount}/${colCount} bài • ${totalCellsDone}/${totalCellSlots} lượt (${cellDonePct}%)`
+      : '0% sĩ số';
+    document.getElementById('kpiIncomplete').textContent = String(missingAnyCount);
+    document.getElementById('kpiInProgressNote').textContent = `${partialRows.length} xong 1 phần • ${zeroRows.length} chưa làm bài nào`;
+
+    const allPcts = allCompletedEntriesForChart
+      .map(e => e.chosen && e.chosen.percentage)
+      .filter(v => typeof v === 'number' && !isNaN(v));
+    if (allPcts.length > 0) {
+      const avgAllPct = Math.round(allPcts.reduce((a, b) => a + b, 0) / allPcts.length);
+      document.getElementById('kpiAvgScore').textContent = `${avgAllPct}%`;
+      document.getElementById('kpiAvgMeta').textContent = `Trên ${allPcts.length} bài đã hoàn thành (${colCount} đề)`;
+    } else {
+      document.getElementById('kpiAvgScore').textContent = '—';
+      document.getElementById('kpiAvgMeta').textContent = 'Chưa có bài nộp khớp bộ lọc';
+    }
+
+    // Pill counters
+    document.getElementById('pillCountAll').textContent = String(total);
+    document.getElementById('pillCountDone').textContent = String(fullDoneRows.length);
+    document.getElementById('pillCountDoing').textContent = String(partialRows.length);
+    document.getElementById('pillCountMiss').textContent = String(missingAnyCount);
+
+    // Biểu đồ trực quan
+    renderCompletionDonutChart(fullDoneRows.length, partialRows.length, zeroRows.length, total);
+    renderScoreDistributionChart(allCompletedEntriesForChart);
+    renderClassComparisonChart(school, cls, combined, activeSessions, 'all', modeFilter, dateRange, customDate);
+
+    // Tiêu đề khi in
+    const scopeLabelMap = {
+      active: `Các bộ đề lớp đã làm (${colCount} đề)`,
+      lv1: `Tất cả bộ đề LV1 (${colCount} đề)`,
+      lv2: `Tất cả bộ đề LV2 (${colCount} đề)`,
+      lv3: `Tất cả bộ đề LV3 (${colCount} đề)`,
+      all: `Tất cả bộ đề (${colCount} đề)`
+    };
+    const modeText = modeFilter === 'testing' ? 'Kiểm tra (Testing)' : (modeFilter === 'training' ? 'Luyện tập (Training)' : 'Kiểm tra & Luyện tập');
+    document.getElementById('printReportTitle').textContent = `BẢNG ĐIỂM TỔNG HỢP LỚP ${cls || ''} — ${school || ''}`;
+    document.getElementById('printReportMeta').textContent = `${scopeLabelMap[scope] || ''} • Phiên: ${modeText} • Sắp xếp cố định theo Tên (A→Z) • Ngày xuất: ${new Date().toLocaleDateString('vi-VN')}`;
+
+    // Dựng header bảng ma trận
+    if (table) table.classList.add('matrix-mode');
+    if (thead) {
+      const lessonThs = columns.map(col => {
+        const st = colStats[col.id];
+        const lvCls = col.level === 1 ? 'lv1' : (col.level === 2 ? 'lv2' : 'lv3');
+        const maxPart = col.maxScore ? `/${col.maxScore}` : '';
+        const lvLabel = col.level ? `LV${col.level}` : 'ĐỀ';
+        return `<th class="matrix-lesson-th" data-drill-lesson="${escapeHTML(col.id)}" title="Nhấn để xem báo cáo chi tiết riêng bộ đề ${escapeHTML(lvLabel)} ${escapeHTML(col.code)}">
+          <button type="button" class="matrix-th-btn">
+            <span class="matrix-th-lv ${lvCls}">${escapeHTML(lvLabel)}</span>
+            <span class="matrix-th-code">${escapeHTML(col.code)}</span>
+            <span class="matrix-th-meta">${st.done}/${total}${maxPart ? ` • ${maxPart}` : ''}</span>
+          </button>
+        </th>`;
+      }).join('');
+
+      thead.innerHTML = `<tr>
+        <th class="col-stt sticky-col sticky-stt">STT</th>
+        <th class="sticky-col sticky-ho">Họ và tên đệm</th>
+        <th class="sticky-col sticky-ten">Tên (A→Z)</th>
+        ${lessonThs}
+        <th class="col-num">Hoàn thành</th>
+        <th class="col-num">TB (%)</th>
+      </tr>`;
+
+      thead.querySelectorAll('[data-drill-lesson]').forEach(th => {
+        th.addEventListener('click', () => {
+          const lid = th.getAttribute('data-drill-lesson');
+          if (lid) setReportViewMode('single', { lessonId: lid });
+        });
+      });
+    }
+
+    const visibleRows = rows.filter(r => {
+      if (appState.reportStatusFilter === 'all') return true;
+      if (appState.reportStatusFilter === 'completed') return r.status === 'completed';
+      if (appState.reportStatusFilter === 'in_progress') return r.status === 'in_progress';
+      if (appState.reportStatusFilter === 'not_started') return r.status !== 'completed';
+      return true;
+    });
+
+    if (visibleRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${colCount + 5}"><div class="empty-state">Không có học sinh nào thuộc nhóm trạng thái đang chọn.</div></td></tr>`;
+      if (tfoot) tfoot.innerHTML = '';
+      return;
+    }
+
+    tbody.innerHTML = visibleRows.map(r => {
+      const rowCls = r.status === 'completed' ? '' : (r.status === 'in_progress' ? 'row-doing' : 'row-incomplete');
+      const sheetTag = r.student && r.student.fromSheetOnly
+        ? `<span class="sheet-only-tag" title="Học sinh có điểm trên Google Sheets nhưng chưa có trong data/students.csv">Từ Sheet</span>`
+        : '';
+
+      const lessonTds = columns.map(col => {
+        const cell = r.cells[col.id];
+        if (cell.status === 'completed' && cell.chosen) {
+          const c = cell.chosen;
+          const denom = c.totalQuestions || col.maxScore;
+          const scoreStr = c.score !== null ? (denom ? `${c.score}/${denom}` : String(c.score)) : '✓';
+          const pct = c.percentage;
+          const pctStr = pct !== null ? `${pct}%` : '';
+          const bandCls = pct === null ? 'band-good' : (pct >= 80 ? 'band-high' : (pct >= 70 ? 'band-good' : (pct >= 50 ? 'band-mid' : 'band-low')));
+          const modeLbl = c.mode === 'testing' ? 'Testing' : 'Training';
+          const tip = [
+            `LV${col.level} ${col.code} (${modeLbl})`,
+            `Điểm: ${scoreStr}${pctStr ? ` (${pctStr})` : ''}`,
+            `Số lần nộp: ${cell.attempts}`,
+            [c.dateStr, c.timeStr, c.durationStr].filter(Boolean).join(' • ')
+          ].filter(Boolean).join(' | ');
+          const attSub = cell.attempts > 1 ? ` ×${cell.attempts}` : '';
+          return `<td class="matrix-cell">
+            <span class="mx-chip ${bandCls}" title="${escapeHTML(tip)}">
+              <span class="mx-chip-score">${escapeHTML(scoreStr)}</span>
+              ${pctStr ? `<span class="mx-chip-pct">${escapeHTML(pctStr)}${escapeHTML(attSub)}</span>` : ''}
+            </span>
+          </td>`;
+        }
+        if (cell.status === 'in_progress' && cell.activeInfo) {
+          const a = cell.activeInfo;
+          const prog = a.totalQuestions ? `${a.answeredCount}/${a.totalQuestions}` : `${a.answeredCount}c`;
+          return `<td class="matrix-cell">
+            <span class="mx-chip band-doing" title="Đang làm dở: ${escapeHTML(prog)} câu">
+              <span class="mx-chip-score">${escapeHTML(prog)}</span>
+              <span class="mx-chip-pct">Đang làm</span>
+            </span>
+          </td>`;
+        }
+        return `<td class="matrix-cell"><span class="mx-miss" title="Chưa nộp bài LV${col.level} ${escapeHTML(col.code)}">—</span></td>`;
+      }).join('');
+
+      const doneCls = colCount > 0 && r.completedCount === colCount ? 'full' : (r.completedCount > 0 ? 'partial' : 'none');
+      const avgHtml = r.avgPct !== null
+        ? `<span class="score-strong" title="${r.rawMaxSum > 0 ? `Tổng điểm: ${r.rawScoreSum}/${r.rawMaxSum}` : ''}">${r.avgPct}%</span>`
+        : '—';
+
+      return `<tr class="${rowCls}">
+        <td class="col-stt sticky-col sticky-stt">${r.stt}</td>
+        <td class="sticky-col sticky-ho">${escapeHTML(r.hoTenDem)}</td>
+        <td class="given-name-cell sticky-col sticky-ten">${escapeHTML(r.ten)}${sheetTag}</td>
+        ${lessonTds}
+        <td class="col-num"><span class="mx-sum-done ${doneCls}">${r.completedCount}/${colCount}</span></td>
+        <td class="col-num">${avgHtml}</td>
+      </tr>`;
+    }).join('');
+
+    // Dòng tổng kết trung bình lớp ở cuối bảng
+    if (tfoot) {
+      const footCols = columns.map(col => {
+        const st = colStats[col.id];
+        const avgP = st.pctCount > 0 ? `${Math.round(st.pctSum / st.pctCount)}%` : '—';
+        const avgS = st.scoreCount > 0 ? (st.scoreSum / st.scoreCount).toFixed(1) : '';
+        return `<td>${avgP}<span class="foot-sub">${st.done}/${total} HS${avgS ? ` • ${avgS}đ` : ''}</span></td>`;
+      }).join('');
+      const overallAvg = allPcts.length > 0 ? `${Math.round(allPcts.reduce((a, b) => a + b, 0) / allPcts.length)}%` : '—';
+      tfoot.innerHTML = `<tr>
+        <td class="sticky-col sticky-stt">Σ</td>
+        <td class="sticky-col sticky-ho foot-label">Trung bình lớp</td>
+        <td class="sticky-col sticky-ten">${total} HS</td>
+        ${footCols}
+        <td>${totalCellsDone}/${totalCellSlots}<span class="foot-sub">${cellDonePct}%</span></td>
+        <td>${overallAvg}</td>
+      </tr>`;
+    }
+  }
+
+  function renderReport() {
+    const table = document.getElementById('reportTable');
+    const thead = document.getElementById('reportTableHead');
+    const tbody = document.getElementById('reportTableBody');
+    const tfoot = document.getElementById('reportTableFoot');
     if (!tbody) return;
 
     const school = document.getElementById('repSchool').value;
@@ -1731,12 +2828,13 @@
     const customDate = document.getElementById('repCustomDate').value || '';
     const scorePolicy = document.getElementById('repScorePolicy').value || 'highest';
 
-    // Cập nhật thông tin nguồn dữ liệu
-    const localRecs = loadLocalSubmissionRecords();
-    const importedRecs = appState.importedScores.records || [];
+    // Cập nhật thông tin nguồn dữ liệu & tự bổ sung tỷ lệ % nếu dữ liệu cũ chưa có
+    const { localRecs, importedRecs, combined } = getAllCombinedScoreRecords();
     const activeSessions = loadActiveInProgressSessions();
     const sourceMetaEl = document.getElementById('reportSourceMeta');
     const clearBtn = document.getElementById('btnClearImportedScores');
+    const addMissingBtn = document.getElementById('btnAddMissingSheetStudents');
+    const addMissingLbl = document.getElementById('btnAddMissingSheetStudentsLabel');
 
     if (importedRecs.length > 0) {
       sourceMetaEl.textContent = `Đã gộp: ${importedRecs.length} lượt từ ${appState.importedScores.sourceLabel} (${appState.importedScores.syncedAt || ''}) + ${localRecs.length} lượt cục bộ + ${activeSessions.length} phiên đang làm dở.`;
@@ -1746,21 +2844,41 @@
       clearBtn.classList.add('hidden');
     }
 
-    // Gộp & chống trùng lặp giữa local + imported
-    const combined = [];
-    const dedup = new Set();
-    [...importedRecs, ...localRecs].forEach(r => {
-      const k = `${normalizeText(r.studentClass)}|${normalizeText(r.studentName)}|${r.lessonId || r.fileName}|${r.mode}|${r.dateKey}|${r.timeStr}|${r.score}`;
-      if (dedup.has(k)) return;
-      dedup.add(k);
-      combined.push(r);
-    });
+    const missingStudents = getMissingSheetStudents(importedRecs);
+    if (addMissingBtn && addMissingLbl) {
+      if (missingStudents.length > 0) {
+        addMissingLbl.textContent = `Thêm ${missingStudents.length} HS từ Sheet`;
+        addMissingBtn.classList.remove('hidden');
+      } else {
+        addMissingBtn.classList.add('hidden');
+      }
+    }
 
-    // Lấy danh sách lớp và SẮP XẾP CỐ ĐỊNH THEO TÊN (từ cuối trong họ tên A -> Z)
-    const roster = appState.students
-      .filter(s => (!school || s.school === school) && (!cls || s.class === cls))
-      .slice()
-      .sort(compareStudentsByGivenName);
+    // Lấy danh sách lớp (gộp students.csv + học sinh đã nộp trên Google Sheets) và SẮP XẾP CỐ ĐỊNH THEO TÊN (A -> Z)
+    const roster = getMergedClassRoster(school, cls, combined, activeSessions);
+
+    // Chế độ Bảng điểm tổng hợp tất cả bộ đề (Matrix)
+    if (appState.reportViewMode === 'matrix') {
+      renderMatrixReport({ school, cls, modeFilter, dateRange, customDate, scorePolicy, roster, combined, activeSessions });
+      return;
+    }
+
+    // Khôi phục cấu trúc bảng chuẩn cho chế độ xem theo từng bộ đề
+    appState.lastMatrixData = null;
+    if (table) table.classList.remove('matrix-mode');
+    if (thead) {
+      thead.innerHTML = `<tr>
+        <th class="col-stt">STT</th>
+        <th>Họ và tên đệm</th>
+        <th>Tên (A→Z)</th>
+        <th>Trạng thái</th>
+        <th class="col-num">Điểm</th>
+        <th class="col-pct">Tỷ lệ</th>
+        <th class="col-num">Lần nộp</th>
+        <th>Bài / Thời gian</th>
+      </tr>`;
+    }
+    if (tfoot) tfoot.innerHTML = '';
 
     const rows = roster.map((student, index) => {
       const sNameNorm = normalizeText(student.name);
@@ -1927,10 +3045,14 @@
         statusHtml = `<span class="status-badge not_started">${icon('x-circle', { size: 14 })} Chưa hoàn thành</span>`;
       }
 
+      const sheetTag = r.student && r.student.fromSheetOnly
+        ? `<span class="sheet-only-tag" title="Học sinh có điểm trên Google Sheets nhưng chưa có trong data/students.csv">Từ Sheet</span>`
+        : '';
+
       return `<tr class="${rowCls}">
         <td class="col-stt">${r.stt}</td>
         <td>${escapeHTML(r.hoTenDem)}</td>
-        <td class="given-name-cell">${escapeHTML(r.ten)}</td>
+        <td class="given-name-cell">${escapeHTML(r.ten)}${sheetTag}</td>
         <td>${statusHtml}</td>
         <td class="col-num">${scoreHtml}</td>
         <td class="col-pct">${pctHtml}</td>
@@ -1942,8 +3064,37 @@
 
   function copyIncompleteList() {
     const cls = document.getElementById('repClass').value;
-    const lessonVal = document.getElementById('repLesson').value;
     const modeVal = document.getElementById('repMode').value;
+    const modeLabel = modeVal === 'testing' ? 'Kiểm tra' : (modeVal === 'training' ? 'Luyện tập' : 'Kiểm tra / Luyện tập');
+
+    if (appState.reportViewMode === 'matrix' && appState.lastMatrixData) {
+      const mx = appState.lastMatrixData;
+      const incompleteMx = mx.rows.filter(r => r.missingCols && r.missingCols.length > 0);
+      if (incompleteMx.length === 0) {
+        showToast(`Tuyệt vời! Tất cả học sinh lớp ${cls} đã hoàn thành đủ ${mx.columns.length} bộ đề.`, 'success');
+        return;
+      }
+      const colNames = mx.columns.map(c => (c.level ? `LV${c.level}-${c.code}` : c.code)).join(', ');
+      const lines = [
+        `DANH SÁCH CÒN THIẾU BÀI — LỚP ${cls} (${incompleteMx.length}/${mx.rows.length} HS)`,
+        `Bộ đề: ${colNames} | Phiên: ${modeLabel}`,
+        ...incompleteMx.map((r, i) => {
+          const miss = r.missingCols.map(c => (c.level ? `LV${c.level}-${c.code}` : c.code)).join(', ');
+          return `${i + 1}. ${r.student.name} — xong ${r.completedCount}/${mx.columns.length}, thiếu: ${miss}`;
+        })
+      ];
+      const text = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(`Đã sao chép ${incompleteMx.length} học sinh còn thiếu bài (kèm mã bài thiếu).`, 'success'))
+          .catch(() => fallbackCopyText(text, incompleteMx.length));
+      } else {
+        fallbackCopyText(text, incompleteMx.length);
+      }
+      return;
+    }
+
+    const lessonVal = document.getElementById('repLesson').value;
     const incomplete = appState.lastReportRows.filter(r => r.status !== 'completed');
 
     if (incomplete.length === 0) {
@@ -1952,7 +3103,6 @@
     }
 
     const lessonLabel = lessonVal === 'all' ? 'Tất cả bài' : getLessonDisplayName(lessonVal);
-    const modeLabel = modeVal === 'testing' ? 'Kiểm tra' : (modeVal === 'training' ? 'Luyện tập' : 'Kiểm tra / Luyện tập');
     const lines = [
       `DANH SÁCH CHƯA HOÀN THÀNH — LỚP ${cls} (${incomplete.length}/${appState.lastReportRows.length} HS)`,
       `Bài: ${lessonLabel} | Phiên: ${modeLabel}`,
@@ -1992,6 +3142,68 @@
 
   function exportReportCSV() {
     const cls = document.getElementById('repClass').value || 'lop';
+    const safeClass = cls.replace(/[^\w\-]+/g, '_');
+
+    // Xuất bảng điểm ma trận tất cả bộ đề
+    if (appState.reportViewMode === 'matrix' && appState.lastMatrixData) {
+      const mx = appState.lastMatrixData;
+      if (mx.rows.length === 0) {
+        showToast('Không có dữ liệu lớp để xuất bảng điểm.', 'warning');
+        return;
+      }
+      const header = ['STT', 'Họ và tên đệm', 'Tên', 'Lớp', 'Trường'];
+      mx.columns.forEach(col => {
+        const tag = col.level ? `LV${col.level} ${col.code}` : col.code;
+        header.push(col.maxScore ? `${tag} (/${col.maxScore})` : tag);
+        header.push(`${tag} (%)`);
+      });
+      header.push('Số bài xong', 'Tổng số bài', 'Tỷ lệ xong (%)', 'Điểm TB (%)');
+
+      const lines = [header.map(csvEscapeCell).join(',')];
+      mx.rows.forEach(r => {
+        const rowOut = [r.stt, r.hoTenDem, r.ten, r.student.class, r.student.school];
+        mx.columns.forEach(col => {
+          const cell = r.cells[col.id];
+          if (cell && cell.status === 'completed' && cell.chosen) {
+            const c = cell.chosen;
+            const denom = c.totalQuestions || col.maxScore;
+            rowOut.push(c.score !== null ? (denom ? `${c.score}/${denom}` : String(c.score)) : '');
+            rowOut.push(c.percentage !== null ? `${c.percentage}%` : '');
+          } else if (cell && cell.status === 'in_progress') {
+            rowOut.push('Đang làm');
+            rowOut.push('');
+          } else {
+            rowOut.push('');
+            rowOut.push('');
+          }
+        });
+        const donePct = mx.columns.length > 0 ? Math.round((r.completedCount / mx.columns.length) * 100) : 0;
+        rowOut.push(r.completedCount, mx.columns.length, `${donePct}%`, r.avgPct !== null ? `${r.avgPct}%` : '');
+        lines.push(rowOut.map(csvEscapeCell).join(','));
+      });
+
+      // Dòng tổng kết trung bình lớp
+      const total = mx.rows.length;
+      const foot = ['', 'TRUNG BÌNH / TỔNG LỚP', `${total} HS`, cls, mx.school || ''];
+      let allPctSum = 0, allPctCnt = 0, totalDone = 0;
+      mx.columns.forEach(col => {
+        const st = mx.colStats[col.id];
+        totalDone += st.done;
+        allPctSum += st.pctSum;
+        allPctCnt += st.pctCount;
+        foot.push(st.scoreCount > 0 ? (st.scoreSum / st.scoreCount).toFixed(1) : '');
+        foot.push(st.pctCount > 0 ? `${Math.round(st.pctSum / st.pctCount)}%` : '');
+      });
+      const totalSlots = total * mx.columns.length;
+      foot.push(totalDone, totalSlots, totalSlots > 0 ? `${Math.round((totalDone / totalSlots) * 100)}%` : '0%', allPctCnt > 0 ? `${Math.round(allPctSum / allPctCnt)}%` : '');
+      lines.push(foot.map(csvEscapeCell).join(','));
+
+      const filename = `BangDiemTongHop_Lop_${safeClass}_${getTodayKey()}.csv`;
+      triggerDownload(filename, '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
+      showToast(`Đã xuất bảng điểm tổng hợp ${filename}`, 'success');
+      return;
+    }
+
     const rows = appState.lastReportRows;
     if (rows.length === 0) {
       showToast('Không có dữ liệu lớp để xuất báo cáo.', 'warning');
@@ -2029,7 +3241,6 @@
       ].map(csvEscapeCell).join(','));
     });
 
-    const safeClass = cls.replace(/[^\w\-]+/g, '_');
     const filename = `BaoCao_Lop_${safeClass}_${getTodayKey()}.csv`;
     triggerDownload(filename, '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
     showToast(`Đã xuất báo cáo ${filename}`, 'success');
@@ -3366,23 +4577,33 @@
       const sheetId = document.getElementById('setSheetId').value.trim() || DEFAULT_SHEET_ID;
       const sheetName = document.getElementById('setSheetName').value.trim();
       saveSettings({ sheetId, sheetName });
+      populateSheetSelectDropdown();
       closeModal('settingsModal');
-      showToast('Đã lưu cài đặt kết nối.', 'success');
+      showToast('Đã lưu cài đặt kết nối. Bấm "Đồng bộ Google Sheets" để tải dữ liệu mới.', 'success');
     });
 
     // ===== EVENTS: REPORTS =====
-    document.getElementById('btnSyncGoogleSheet').addEventListener('click', syncFromGoogleSheets);
+    document.getElementById('btnSyncGoogleSheet').addEventListener('click', () => syncFromGoogleSheets({ silent: false }));
+    const btnAddMissing = document.getElementById('btnAddMissingSheetStudents');
+    if (btnAddMissing) {
+      btnAddMissing.addEventListener('click', () => {
+        const recs = (appState.importedScores && appState.importedScores.records) || [];
+        mergeStudentsFromRecords(recs, { includeSampleSchool: false });
+      });
+    }
     document.getElementById('reportCsvFileInput').addEventListener('change', e => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        const records = parseScoresCSV(String(reader.result || ''));
+        const records = deduplicateScoreRecords(parseScoresCSV(String(reader.result || '')));
         saveImportedScores({
           sourceLabel: file.name,
           syncedAt: new Date().toLocaleString('vi-VN'),
+          syncedAtMs: Date.now(),
           records
         });
+        populateReportFilterDropdowns();
         showToast(`Đã nhập ${records.length} lượt điểm từ ${file.name}.`, 'success');
         renderReport();
       };
@@ -3390,17 +4611,25 @@
       e.target.value = '';
     });
     document.getElementById('btnClearImportedScores').addEventListener('click', () => {
-      saveImportedScores({ sourceLabel: '', syncedAt: null, records: [] });
+      saveImportedScores({ sourceLabel: '', syncedAt: null, syncedAtMs: 0, records: [] });
+      populateReportFilterDropdowns();
       showToast('Đã xóa dữ liệu điểm nhập tạm thời.', 'success');
       renderReport();
     });
 
-    document.getElementById('repSchool').addEventListener('change', () => {
+    document.getElementById('repSchool').addEventListener('change', e => {
+      e.target.dataset.userSelectedAll = e.target.value === '' ? '1' : '0';
       populateReportClassSelect();
       renderReport();
     });
-    ['repClass', 'repLesson', 'repMode', 'repScorePolicy', 'repCustomDate'].forEach(id => {
-      document.getElementById(id).addEventListener('change', renderReport);
+    ['repClass', 'repLesson', 'repMatrixScope', 'repMode', 'repScorePolicy', 'repCustomDate'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', renderReport);
+    });
+    document.querySelectorAll('[data-rep-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        setReportViewMode(btn.getAttribute('data-rep-view'));
+      });
     });
     document.getElementById('repDateRange').addEventListener('change', e => {
       const isCustom = e.target.value === 'custom';
@@ -3426,7 +4655,11 @@
     // ===== EVENTS: STUDENTS =====
     document.getElementById('btnAddStudent').addEventListener('click', () => openStudentModal(-1));
     document.getElementById('studentForm').addEventListener('submit', handleStudentFormSubmit);
-    document.getElementById('btnSaveStudentsCsv').addEventListener('click', exportStudentsCSV);
+    const btnSyncStuSheet = document.getElementById('btnSyncStudentsFromSheet');
+    if (btnSyncStuSheet) btnSyncStuSheet.addEventListener('click', syncStudentsFromGoogleSheets);
+    document.getElementById('btnSaveStudentsCsv').addEventListener('click', () => { exportStudentsCSV(); });
+    const btnCopyCsv = document.getElementById('btnDownloadStudentsCopy');
+    if (btnCopyCsv) btnCopyCsv.addEventListener('click', downloadStudentsCSVCopy);
     document.getElementById('btnRevertStudents').addEventListener('click', () => {
       openConfirm(
         'Khôi phục danh sách gốc',
@@ -3475,6 +4708,8 @@
     // Bulk import students
     document.getElementById('btnBulkImportStudents').addEventListener('click', () => {
       document.getElementById('bulkStudentsText').value = '';
+      const defSch = document.getElementById('bulkDefaultSchool');
+      if (defSch) defSch.value = document.getElementById('stuFilterSchool').value || '';
       document.getElementById('bulkReplaceMode').checked = false;
       document.getElementById('bulkImportError').textContent = '';
       openModal('bulkImportModal');
@@ -3491,11 +4726,13 @@
     });
     document.getElementById('btnConfirmBulkImport').addEventListener('click', () => {
       const raw = document.getElementById('bulkStudentsText').value.trim();
+      const defSchEl = document.getElementById('bulkDefaultSchool');
+      const fallbackSchool = defSchEl ? defSchEl.value.trim() : '';
       const replace = document.getElementById('bulkReplaceMode').checked;
       const errEl = document.getElementById('bulkImportError');
-      const parsed = parseStudentsCSVText(raw);
+      const parsed = parseStudentsCSVText(raw, fallbackSchool);
       if (parsed.length === 0) {
-        errEl.textContent = 'Không nhận diện được học sinh hợp lệ (định dạng: Tên, Lớp, Trường).';
+        errEl.textContent = 'Không nhận diện được học sinh hợp lệ (hỗ trợ: Tên, Lớp, Trường hoặc dán từ Excel).';
         return;
       }
 
@@ -3696,8 +4933,15 @@
     });
     document.getElementById('questionForm').addEventListener('submit', handleQuestionFormSubmit);
 
-    // Tải dữ liệu ban đầu
-    loadStudents();
+    // Tải dữ liệu ban đầu & tự động đồng bộ Google Sheets nếu chưa có hoặc đã cũ (> 5 phút)
+    loadStudents().then(() => {
+      const lastMs = (appState.importedScores && appState.importedScores.syncedAtMs) || 0;
+      const hasRecords = appState.importedScores && Array.isArray(appState.importedScores.records) && appState.importedScores.records.length > 0;
+      const hasCvl = hasRecords && appState.importedScores.records.some(r => normalizeText(r.studentSchool).includes('chau van liem'));
+      if (!hasRecords || !hasCvl || (Date.now() - lastMs) > AUTO_SYNC_INTERVAL_MS) {
+        syncFromGoogleSheets({ silent: true, targetTab: '__ALL__' });
+      }
+    });
     loadLessonIntoEditor(appState.currentLessonId);
   }
 
