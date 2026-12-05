@@ -3144,36 +3144,27 @@
     const cls = document.getElementById('repClass').value || 'lop';
     const safeClass = cls.replace(/[^\w\-]+/g, '_');
 
-    // Xuất bảng điểm ma trận tất cả bộ đề
+    // Xuất bảng điểm ma trận tất cả bộ đề: STT, Họ và tên đệm, Tên, Lớp, [điểm từng bộ đề], Số bài xong, Tổng số bài, Tỷ lệ xong (%), Điểm TB (%)
     if (appState.reportViewMode === 'matrix' && appState.lastMatrixData) {
       const mx = appState.lastMatrixData;
       if (mx.rows.length === 0) {
         showToast('Không có dữ liệu lớp để xuất bảng điểm.', 'warning');
         return;
       }
-      const header = ['STT', 'Họ và tên đệm', 'Tên', 'Lớp', 'Trường'];
+      const header = ['STT', 'Họ và tên đệm', 'Tên', 'Lớp'];
       mx.columns.forEach(col => {
-        const tag = col.level ? `LV${col.level} ${col.code}` : col.code;
-        header.push(col.maxScore ? `${tag} (/${col.maxScore})` : tag);
-        header.push(`${tag} (%)`);
+        header.push(col.level ? `LV${col.level} ${col.code}` : col.code);
       });
       header.push('Số bài xong', 'Tổng số bài', 'Tỷ lệ xong (%)', 'Điểm TB (%)');
 
       const lines = [header.map(csvEscapeCell).join(',')];
       mx.rows.forEach(r => {
-        const rowOut = [r.stt, r.hoTenDem, r.ten, r.student.class, r.student.school];
+        const rowOut = [r.stt, r.hoTenDem, r.ten, r.student.class];
         mx.columns.forEach(col => {
           const cell = r.cells[col.id];
-          if (cell && cell.status === 'completed' && cell.chosen) {
-            const c = cell.chosen;
-            const denom = c.totalQuestions || col.maxScore;
-            rowOut.push(c.score !== null ? (denom ? `${c.score}/${denom}` : String(c.score)) : '');
-            rowOut.push(c.percentage !== null ? `${c.percentage}%` : '');
-          } else if (cell && cell.status === 'in_progress') {
-            rowOut.push('Đang làm');
-            rowOut.push('');
+          if (cell && cell.status === 'completed' && cell.chosen && typeof cell.chosen.score === 'number' && !isNaN(cell.chosen.score)) {
+            rowOut.push(String(cell.chosen.score));
           } else {
-            rowOut.push('');
             rowOut.push('');
           }
         });
@@ -3181,22 +3172,6 @@
         rowOut.push(r.completedCount, mx.columns.length, `${donePct}%`, r.avgPct !== null ? `${r.avgPct}%` : '');
         lines.push(rowOut.map(csvEscapeCell).join(','));
       });
-
-      // Dòng tổng kết trung bình lớp
-      const total = mx.rows.length;
-      const foot = ['', 'TRUNG BÌNH / TỔNG LỚP', `${total} HS`, cls, mx.school || ''];
-      let allPctSum = 0, allPctCnt = 0, totalDone = 0;
-      mx.columns.forEach(col => {
-        const st = mx.colStats[col.id];
-        totalDone += st.done;
-        allPctSum += st.pctSum;
-        allPctCnt += st.pctCount;
-        foot.push(st.scoreCount > 0 ? (st.scoreSum / st.scoreCount).toFixed(1) : '');
-        foot.push(st.pctCount > 0 ? `${Math.round(st.pctSum / st.pctCount)}%` : '');
-      });
-      const totalSlots = total * mx.columns.length;
-      foot.push(totalDone, totalSlots, totalSlots > 0 ? `${Math.round((totalDone / totalSlots) * 100)}%` : '0%', allPctCnt > 0 ? `${Math.round(allPctSum / allPctCnt)}%` : '');
-      lines.push(foot.map(csvEscapeCell).join(','));
 
       const filename = `BangDiemTongHop_Lop_${safeClass}_${getTodayKey()}.csv`;
       triggerDownload(filename, '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
