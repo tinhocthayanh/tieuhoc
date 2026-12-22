@@ -645,6 +645,27 @@ html, body {
 .single-media-box { flex: 0 0 auto; max-width: 100%; }
 .single-media-box + div { flex: 1; min-width: 260px; }
 
+.question-media-block {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 14px;
+  max-width: 920px;
+}
+.question-media-block.align-left { justify-content: flex-start; }
+.question-media-block.align-right { justify-content: flex-end; }
+.question-media-img {
+  display: block;
+  max-width: 100%;
+  max-height: min(280px, 38vh);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+}
+
 .tf-buttons {
   display: flex;
   gap: 14px;

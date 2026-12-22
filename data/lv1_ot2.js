@@ -76,8 +76,8 @@ window.QUIZ_LESSON_DATA = {
     id: 6, 
     type: "group_tf", 
     question: "Bạn đang truy cập Internet và cửa sổ hiển thị bên dưới bật lên. Bạn cần quyết định những gì bạn có thể làm một cách an toàn. Đối với mỗi hành động, hãy chọn <span class='highlight'>Có</span> nếu bạn nên làm điều đó hoặc <span class='highlight'>Không</span> nếu bạn không nên làm điều đó.", 
-    image: "assets/img/LV1_OT2/getgame.png",
-    imageHeight: 200,
+    image: "assets/img/LV1_OT2/getgame.jpg",
+    imageHeight: 250,
     imageAlign: "center",
     labels: ["Có", "Không"], 
     items: [ 

@@ -1328,6 +1328,17 @@
     scheduleAutoFit();
   }
 
+  function questionMediaHTML(q) {
+    const src = q && (q.image || (q.mockup ? (IMAGES[q.mockup] || q.mockup) : ''));
+    if (!src) return '';
+    const align = (q.imageAlign === 'left' || q.imageAlign === 'right') ? q.imageAlign : 'center';
+    const styles = [];
+    if (q.imageHeight) styles.push(`max-height:min(${Number(q.imageHeight)}px, 38vh)`);
+    if (q.imageWidth) styles.push(`max-width:min(${Number(q.imageWidth)}px, 100%)`);
+    const styleAttr = styles.length ? ` style="${styles.join(';')}"` : '';
+    return `<div class="question-media-block align-${align}"><img class="question-media-img" src="${escapeHTML(src)}" alt="Hình minh họa câu ${q.id}" data-key="media-${q.id}"${styleAttr} draggable="false" onload="window.__onQuizImgLoad && window.__onQuizImgLoad()" onerror="window.__imgFallback(this)"></div>`;
+  }
+
   function mockupHTML(name, width, height) {
     let src = IMAGES[name];
     if (!src) src = name;
@@ -1395,7 +1406,8 @@
       });
       inner += '</div>';
     }
-    const mockup = q.mockup ? `<div class="single-media-box">${mockupHTML(q.mockup, q.imageWidth, q.imageHeight)}</div>` : '';
+    const mediaSrc = q.mockup || q.image || '';
+    const mockup = mediaSrc ? `<div class="single-media-box">${mockupHTML(mediaSrc, q.imageWidth, q.imageHeight)}</div>` : '';
     wrap.innerHTML = mockup ? `<div class="single-with-media">${mockup}<div>${inner}</div></div>` : inner;
     wrap.querySelectorAll('[data-i]').forEach(el => {
       el.addEventListener('click', () => {
@@ -1442,7 +1454,8 @@
     if (!locked && requiredCount > 0) {
       inner += `<div class="answer-progress">Đã chọn <strong>${cur.length}/${requiredCount}</strong> đáp án</div>`;
     }
-    wrap.innerHTML = inner;
+    const mediaHtml = questionMediaHTML(q);
+    wrap.innerHTML = mediaHtml ? `${mediaHtml}${inner}` : inner;
     wrap.querySelectorAll('[data-i]').forEach(el => {
       el.addEventListener('click', e => {
         e.preventDefault();
@@ -1477,7 +1490,8 @@
       `<div class="tf-btn ${cur === true ? 'selected' : ''} ${trueState ? 'answer-' + trueState : ''}" data-v="true" aria-disabled="${locked}"><span>Đúng</span>${trueBadge}</div>`,
       `<div class="tf-btn ${cur === false ? 'selected' : ''} ${falseState ? 'answer-' + falseState : ''}" data-v="false" aria-disabled="${locked}"><span>Sai</span>${falseBadge}</div>`
     ];
-    wrap.innerHTML = `<div class="tf-buttons">${order.map(i => btns[i]).join('')}</div>`;
+    const mediaHtml = questionMediaHTML(q);
+    wrap.innerHTML = `${mediaHtml}<div class="tf-buttons">${order.map(i => btns[i]).join('')}</div>`;
     wrap.querySelectorAll('[data-v]').forEach(el => {
       el.addEventListener('click', () => {
         if (isQuestionLocked(q)) return;
@@ -1507,7 +1521,8 @@
       </tr>`;
     });
     html += '</tbody></table>';
-    wrap.innerHTML = html;
+    const mediaHtml = questionMediaHTML(q);
+    wrap.innerHTML = mediaHtml ? `${mediaHtml}${html}` : html;
     wrap.querySelectorAll('[data-i]').forEach(el => {
       el.addEventListener('click', () => {
         if (isQuestionLocked(q)) return;
