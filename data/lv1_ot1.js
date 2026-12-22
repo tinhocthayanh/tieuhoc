@@ -207,7 +207,8 @@ window.QUIZ_LESSON_DATA = {
     question: "Bạn muốn tìm một trò chơi được cài đặt trên máy tính của mình. Trên thanh tác vụ được hiển thị, bạn nên nhấp vào đâu để tìm trò chơi? (Chọn phần tử đúng trong khu vực trả lời)",
     mockup: "assets/img/LV1_OT1/15.png",
     imageWidth: 1400,
-    target: { x: 3*1/5, y: 65*80/100, w: 9, h: 45 } 
+    target: { x: 0.2, y: 54.4, w: 8.1, h: 44.7 },
+    extraHitTargets: [{ x: 2.2, y: 37.5, w: 4.2, h: 17.5 }] 
   },
   { 
     id: 16, 
@@ -274,7 +275,7 @@ window.QUIZ_LESSON_DATA = {
     question: "Bạn sẽ tìm thấy lệnh đóng (Close) trên thẻ (Tab) nào sau đây? (Chọn thẻ trong khu vực trả lời)",
     mockup: "assets/img/LV1_OT1/21.png",
     imageWidth: 1400,
-    target: { x: 0, y: -1, w: 8, h: 53 } 
+    target: { x: 0, y: 0, w: 7.7, h: 54.3 } 
   },
   { 
     id: 22, 

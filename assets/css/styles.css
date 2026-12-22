@@ -398,6 +398,10 @@ html, body {
   max-width: 42px;
   margin: 0;
   z-index: 4;
+  pointer-events: none;
+}
+.click-marker-feedback.flip-left {
+  transform: translate(calc(-100% - 14px), -50%);
 }
 
 .needs-answer-pulse {
@@ -876,33 +880,66 @@ html, body {
 
 /* ===== POSITION QUESTION & IMAGES ===== */
 .position-wrap {
+  display: block;
+  width: 100%;
   max-width: 100%;
   position: relative;
-  display: inline-block;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 .position-target-area {
   position: relative;
-  cursor: crosshair;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  overflow: hidden;
   display: inline-block;
   max-width: 100%;
+  line-height: 0;
+  font-size: 0;
+  padding: 0;
+  border: 0;
+  vertical-align: top;
+  user-select: none;
+  -webkit-user-select: none;
 }
+.position-target-area img.position-base-img,
 .position-target-area img:not(.ans-feedback-img) {
   display: block;
   max-width: 100%;
-  max-height: min(460px, 56vh);
+  max-height: min(480px, 56vh);
   width: auto !important;
   height: auto !important;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.position-target-area.is-locked img.position-base-img {
+  cursor: default;
+}
+.position-target-area.review-position-stage {
+  margin-top: 10px;
+}
+.position-target-area.review-position-stage img.position-base-img {
+  max-height: min(360px, 46vh);
+  cursor: default;
+}
+.position-overlay-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+  box-sizing: border-box;
 }
 .click-marker {
   position: absolute;
   width: 26px;
   height: 26px;
-  margin-left: -13px;
-  margin-top: -13px;
+  margin: 0;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 3px solid var(--blue);
   background: rgba(37, 99, 235, .25);
@@ -912,15 +949,18 @@ html, body {
   justify-content: center;
   pointer-events: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  z-index: 3;
 }
 .click-marker.correct { border-color: #fff; background: var(--green); }
 .click-marker.wrong { border-color: #fff; background: var(--red); }
 .target-reveal {
   position: absolute;
+  box-sizing: border-box;
   border: 2.5px dashed var(--green);
   background: rgba(34, 197, 94, .18);
   border-radius: 4px;
   pointer-events: none;
+  z-index: 2;
 }
 
 .mockup-img-wrap {

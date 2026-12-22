@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" width="1200" height="540" role="img" aria-label="Menu tiệm bánh Benny's Bakery với 4 biểu tượng: Máy ảnh, Bóng bay, Bánh sinh nhật, Hộp quà">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#F0F9FF"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0F172A" flood-opacity="0.09"/>
+    </filter>
+    <linearGradient id="cakeFrost" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#EC4899"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Nền sáng sạch -->
+  <rect width="1200" height="540" fill="url(#bgGrad)"/>
+
+  <!-- Khung tiêu đề Benny's Bakery -->
+  <rect x="330" y="28" width="540" height="76" rx="22" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="3" filter="url(#cardShadow)"/>
+  <text x="600" y="64" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="800" fill="#1E3A8A">Benny's Bakery — MENU</text>
+  <text x="600" y="90" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#64748B">Chọn 1 hình ảnh phù hợp nhất để giữ lại</text>
+
+  <!-- CARD 1: MÁY ẢNH (x=60..290, y=150..460) -->
+  <g filter="url(#cardShadow)">
+    <rect x="60" y="150" width="230" height="310" rx="26" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(175, 282)">
+    <!-- Đèn flash -->
+    <rect x="-72" y="-58" width="26" height="14" rx="5" fill="#94A3B8" stroke="#1E293B" stroke-width="3.5"/>
+    <!-- Gù máy ảnh -->
+    <path d="M-36 -44 L-22 -68 H22 L36 -44 Z" fill="#475569" stroke="#1E293B" stroke-width="4" stroke-linejoin="round"/>
+    <!-- Thân máy ảnh -->
+    <rect x="-86" y="-44" width="172" height="114" rx="20" fill="#334155" stroke="#1E293B" stroke-width="4"/>
+    <rect x="-86" y="-12" width="172" height="22" fill="#475569"/>
+    <!-- Ống kính -->
+    <circle cx="0" cy="14" r="44" fill="#E2E8F0" stroke="#1E293B" stroke-width="4"/>
+    <circle cx="0" cy="14" r="32" fill="#0EA5E9" stroke="#1E293B" stroke-width="3.5"/>
+    <circle cx="0" cy="14" r="19" fill="#0369A1"/>
+    <circle cx="-10" cy="3" r="7" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="11" cy="23" r="3.5" fill="#BAE6FD" opacity="0.8"/>
+    <!-- Đèn báo nhỏ -->
+    <circle cx="58" cy="-24" r="7" fill="#FBBF24" stroke="#1E293B" stroke-width="2.5"/>
+  </g>
+  <text x="175" y="424" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1E293B">Máy ảnh</text>
+
+  <!-- CARD 2: BÓNG BAY (x=340..570, y=150..460) -->
+  <g filter="url(#cardShadow)">
+    <rect x="340" y="150" width="230" height="310" rx="26" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(455, 282)">
+    <!-- Dây bóng bay -->
+    <path d="M-34 26 Q-46 58 -14 84" fill="none" stroke="#64748B" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M34 22 Q44 56 12 84" fill="none" stroke="#64748B" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M0 16 Q-8 54 0 88" fill="none" stroke="#475569" stroke-width="3.4" stroke-linecap="round"/>
+    <!-- Bóng trái (xanh dương) -->
+    <ellipse cx="-38" cy="-16" rx="34" ry="42" transform="rotate(-14 -38 -16)" fill="#38BDF8" stroke="#0369A1" stroke-width="3.5"/>
+    <ellipse cx="-51" cy="-30" rx="7" ry="13" transform="rotate(-18 -51 -30)" fill="#E0F2FE" opacity="0.85"/>
+    <path d="M-34 25 L-41 33 H-27 Z" fill="#0284C7"/>
+    <!-- Bóng phải (vàng) -->
+    <ellipse cx="38" cy="-20" rx="34" ry="42" transform="rotate(14 38 -20)" fill="#FACC15" stroke="#B45309" stroke-width="3.5"/>
+    <ellipse cx="26" cy="-35" rx="7" ry="13" transform="rotate(10 26 -35)" fill="#FEF9C3" opacity="0.9"/>
+    <path d="M34 21 L27 29 H41 Z" fill="#D97706"/>
+    <!-- Bóng giữa (đỏ san hô) -->
+    <ellipse cx="0" cy="-34" rx="38" ry="48" fill="#FB7185" stroke="#BE123C" stroke-width="3.8"/>
+    <ellipse cx="-14" cy="-52" rx="8" ry="15" transform="rotate(-14 -14 -52)" fill="#FFE4E6" opacity="0.85"/>
+    <path d="M0 14 L-8 23 H8 Z" fill="#E11D48"/>
+  </g>
+  <text x="455" y="424" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1E293B">Bóng bay</text>
+
+  <!-- CARD 3: BÁNH SINH NHẬT 3 NẾN — ĐÁP ÁN ĐÚNG (x=620..850, y=150..460) -->
+  <g filter="url(#cardShadow)">
+    <rect x="620" y="150" width="230" height="310" rx="26" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(735, 290)">
+    <!-- 3 cây nến -->
+    <rect x="-38" y="-82" width="12" height="38" rx="3" fill="#38BDF8" stroke="#0369A1" stroke-width="2.8"/>
+    <rect x="-6" y="-88" width="12" height="44" rx="3" fill="#FACC15" stroke="#B45309" stroke-width="2.8"/>
+    <rect x="26" y="-82" width="12" height="38" rx="3" fill="#A78BFA" stroke="#5B21B6" stroke-width="2.8"/>
+    <!-- 3 ngọn lửa -->
+    <path d="M-32 -84 C-41 -94 -37 -108 -32 -113 C-27 -108 -23 -94 -32 -84 Z" fill="#F97316"/>
+    <path d="M-32 -87 C-36 -93 -34 -101 -32 -104 C-30 -101 -28 -93 -32 -87 Z" fill="#FEF08A"/>
+    <path d="M0 -90 C-9 -100 -5 -114 0 -119 C5 -114 9 -100 0 -90 Z" fill="#F97316"/>
+    <path d="M0 -93 C-4 -99 -2 -107 0 -110 C2 -107 4 -99 0 -93 Z" fill="#FEF08A"/>
+    <path d="M32 -84 C23 -94 27 -108 32 -113 C37 -108 41 -94 32 -84 Z" fill="#F97316"/>
+    <path d="M32 -87 C28 -93 30 -101 32 -104 C34 -101 36 -93 32 -87 Z" fill="#FEF08A"/>
+    <!-- Tầng bánh trên -->
+    <rect x="-56" y="-44" width="112" height="46" rx="12" fill="#FDE68A" stroke="#92400E" stroke-width="3.6"/>
+    <path d="M-56 -32 C-56 -44 -48 -44 -40 -44 H40 C48 -44 56 -44 56 -32 V-22 C44 -14 34 -26 22 -20 C10 -14 -4 -26 -18 -19 C-32 -12 -44 -26 -56 -20 Z" fill="url(#cakeFrost)" stroke="#9D174D" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Tầng bánh dưới -->
+    <rect x="-78" y="2" width="156" height="58" rx="14" fill="#FEF3C7" stroke="#92400E" stroke-width="3.8"/>
+    <path d="M-78 16 C-78 4 -70 2 -60 2 H60 C70 2 78 4 78 16 V26 C64 36 52 20 38 28 C24 36 10 20 -4 28 C-18 36 -32 20 -46 28 C-60 36 -70 24 -78 26 Z" fill="#FB7185" stroke="#9D174D" stroke-width="3" stroke-linejoin="round"/>
+    <!-- Kẹo trang trí -->
+    <circle cx="-48" cy="44" r="5" fill="#38BDF8"/>
+    <circle cx="-18" cy="46" r="5" fill="#F472B6"/>
+    <circle cx="14" cy="44" r="5" fill="#34D399"/>
+    <circle cx="46" cy="46" r="5" fill="#FACC15"/>
+    <!-- Đĩa bánh -->
+    <rect x="-92" y="58" width="184" height="14" rx="7" fill="#E2E8F0" stroke="#475569" stroke-width="3.2"/>
+  </g>
+  <text x="735" y="424" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1E293B">Bánh sinh nhật</text>
+
+  <!-- CARD 4: HỘP QUÀ (x=900..1130, y=150..460) -->
+  <g filter="url(#cardShadow)">
+    <rect x="900" y="150" width="230" height="310" rx="26" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+  </g>
+  <g transform="translate(1015, 290)">
+    <!-- Nơ hộp quà -->
+    <path d="M0 -42 C-14 -76 -52 -74 -48 -50 C-44 -34 -18 -36 0 -42 Z" fill="#FACC15" stroke="#B45309" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M0 -42 C14 -76 52 -74 48 -50 C44 -34 18 -36 0 -42 Z" fill="#FACC15" stroke="#B45309" stroke-width="3.5" stroke-linejoin="round"/>
+    <!-- Thân hộp -->
+    <rect x="-66" y="-12" width="132" height="82" rx="12" fill="#EF4444" stroke="#991B1B" stroke-width="3.8"/>
+    <!-- Ruy băng đứng -->
+    <rect x="-15" y="-12" width="30" height="82" fill="#FACC15" stroke="#B45309" stroke-width="3"/>
+    <!-- Nắp hộp -->
+    <rect x="-76" y="-42" width="152" height="34" rx="10" fill="#F87171" stroke="#991B1B" stroke-width="3.8"/>
+    <rect x="-16" y="-42" width="32" height="34" fill="#FDE047" stroke="#B45309" stroke-width="3"/>
+    <!-- Nút nơ giữa -->
+    <circle cx="0" cy="-42" r="10" fill="#FDE047" stroke="#B45309" stroke-width="3.2"/>
+  </g>
+  <text x="1015" y="424" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#1E293B">Hộp quà</text>
+</svg>

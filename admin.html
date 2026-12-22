@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/admin.css">
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261222b">
 </head>
 <body>
 
@@ -37,7 +37,6 @@
       </form>
 
       <div class="auth-footer">
-        <span class="auth-hint" id="adminAuthHint">Mặc định: <code>admin123</code> (có thể đổi trong Quản trị)</span>
         <a href="index.html" class="auth-back-link">Quay lại trang học sinh</a>
       </div>
     </div>
@@ -112,6 +111,10 @@
           </div>
         </div>
         <div class="topbar-right">
+          <button type="button" id="githubStatusPill" class="gh-pill unconfigured" title="Cấu hình kết nối GitHub để lưu trực tiếp bộ đề và danh sách học sinh lên server">
+            <span data-icon="cloud-upload"></span>
+            <span id="githubStatusText">Chưa kết nối GitHub</span>
+          </button>
           <span id="globalSyncBadge" class="sync-pill clean">
             <span class="sync-dot"></span>
             <span id="globalSyncText">Đã kết nối dữ liệu dự án</span>
@@ -378,7 +381,11 @@
                 <span data-icon="upload"></span>
                 <span>Nhập hàng loạt</span>
               </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStudentsCsv" title="Ghi đè trực tiếp vào file data/students.csv (hoặc tải file về nếu trình duyệt không hỗ trợ)">
+              <button type="button" class="btn btn-github btn-sm" id="btnPublishStudentsGithub" title="Commit trực tiếp tệp data/students.csv lên kho GitHub (áp dụng cho mọi máy)">
+                <span data-icon="cloud-upload"></span>
+                <span id="btnPublishStudentsGithubLabel">Lưu lên GitHub</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStudentsCsv" title="Ghi đè trực tiếp vào file data/students.csv trên máy (hoặc tải về)">
                 <span data-icon="download"></span>
                 <span id="btnSaveStudentsCsvLabel">Lưu vào students.csv</span>
               </button>
@@ -474,9 +481,13 @@
           <div class="card sync-banner">
             <div class="sync-banner-info">
               <strong id="lessonSyncTitle">Chọn bộ đề để quản lý câu hỏi & đáp án</strong>
-              <span id="lessonSyncDesc">Chỉnh sửa áp dụng ngay khi mở bài làm trên trình duyệt này; bấm "Lưu / Xuất file .js" để cập nhật vĩnh viễn vào thư mục data/.</span>
+              <span id="lessonSyncDesc">Mọi chỉnh sửa áp dụng ngay trên máy này; bấm "Lưu lên GitHub" để cập nhật trực tiếp lên server cho mọi học sinh (hoặc xuất file .js về máy).</span>
             </div>
             <div class="sync-banner-actions">
+              <button type="button" class="btn btn-github btn-sm" id="btnPublishLessonGithub" title="Đẩy trực tiếp bộ đề hiện tại (và manifest nếu có bài mới) lên GitHub Pages">
+                <span data-icon="cloud-upload"></span>
+                <span id="btnPublishLessonGithubLabel">Lưu lên GitHub</span>
+              </button>
               <button type="button" class="btn btn-primary btn-sm" id="btnCreateLesson">
                 <span data-icon="plus"></span>
                 <span>Tạo bộ đề mới</span>
@@ -879,6 +890,64 @@
           <input type="text" id="setSheetName" placeholder="VD: TH Hoàng Minh Đạo, TH Châu Văn Liêm">
           <small class="helper-text">Để trống để tự động đồng bộ & gộp cả <b>TH Hoàng Minh Đạo</b>, <b>TH Châu Văn Liêm</b> và các trường có trong danh sách học sinh.</small>
         </div>
+        <div class="gh-settings-box" id="ghSettingsSection">
+          <div class="gh-settings-head">
+            <div class="gh-settings-title">
+              <span data-icon="cloud-upload"></span>
+              <strong>Kết nối GitHub (Lưu thẳng lên Server / GitHub Pages)</strong>
+            </div>
+            <span id="ghSettingsBadge" class="gh-mini-badge">Chưa cấu hình</span>
+          </div>
+          <p class="helper-text">
+            Nhập thông tin kho GitHub và Token 1 lần trên máy giáo viên để bấm <b>Lưu lên GitHub</b> là cập nhật thẳng tệp <code>data/*.js</code>, <code>lessons-manifest.js</code> và <code>students.csv</code> lên server (GitHub Pages cập nhật sau ~30–60 giây).
+          </p>
+          <div class="form-row-3">
+            <div class="field-group">
+              <label for="setGhOwner">Tài khoản (Owner)</label>
+              <input type="text" id="setGhOwner" placeholder="tinhocthayanh">
+            </div>
+            <div class="field-group">
+              <label for="setGhRepo">Tên Repo</label>
+              <input type="text" id="setGhRepo" placeholder="tieuhoc">
+            </div>
+            <div class="field-group">
+              <label for="setGhBranch">Nhánh (Branch)</label>
+              <input type="text" id="setGhBranch" placeholder="main">
+            </div>
+          </div>
+          <div class="field-group">
+            <label for="setGhToken">GitHub Personal Access Token (chỉ lưu trong trình duyệt máy này)</label>
+            <div class="pin-input-wrap">
+              <input type="password" id="setGhToken" placeholder="github_pat_... hoặc ghp_..." autocomplete="off" spellcheck="false">
+              <button type="button" class="icon-ghost-btn btn-toggle-eye" data-target-input="setGhToken" aria-label="Hiện/ẩn GitHub Token">
+                <span data-icon="eye"></span>
+              </button>
+            </div>
+          </div>
+          <div class="field-group checkbox-inline">
+            <input type="checkbox" id="setGhAutoPublish">
+            <label for="setGhAutoPublish">Tự động đẩy lên GitHub ngay sau khi bấm Lưu câu hỏi / thông tin bộ đề / học sinh</label>
+          </div>
+          <div class="gh-actions-row">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnTestGithubConn">
+              <span data-icon="refresh"></span>
+              <span>Kiểm tra kết nối</span>
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm hidden" id="btnClearGithubToken">
+              <span data-icon="trash"></span>
+              <span>Xóa token đã lưu</span>
+            </button>
+          </div>
+          <div id="ghTestStatus" class="gh-test-status hidden" role="status" aria-live="polite"></div>
+          <details class="gh-guide">
+            <summary>Hướng dẫn tạo GitHub Token an toàn (chỉ cấp quyền cho đúng 1 repo này)</summary>
+            <ol>
+              <li>Mở <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained personal access tokens</a>.</li>
+              <li>Đặt tên token (VD: <code>IC3 Admin</code>), chọn thời hạn, mục <b>Repository access</b> chọn <b>Only select repositories</b> → chọn đúng repo <code>tieuhoc</code>.</li>
+              <li>Mở mục <b>Repository permissions</b> → dòng <b>Contents</b> chọn <b>Read and write</b> → bấm <b>Generate token</b> rồi dán vào ô bên trên.</li>
+            </ol>
+          </details>
+        </div>
         <div class="field-group">
           <label>Bảo mật truy cập quản trị</label>
           <div class="settings-security-row">
@@ -989,8 +1058,8 @@
   <!-- TOAST -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="assets/js/icons.js?v=20261205c"></script>
-  <script src="data/lessons-manifest.js?v=20261205c"></script>
-  <script src="assets/js/admin.js?v=20261205c"></script>
+  <script src="assets/js/icons.js?v=20261222d"></script>
+  <script src="data/lessons-manifest.js?v=20261222d"></script>
+  <script src="assets/js/admin.js?v=20261222d"></script>
 </body>
 </html>

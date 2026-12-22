@@ -186,7 +186,7 @@ window.QUIZ_LESSON_DATA = {
     question: "Trong cửa sổ trình duyệt được hiển thị, bạn nên nhấp hoặc nhấn vào đâu để truy cập các trang khác của trang Web Net PC? (Chọn vị trí chính xác trong khu vực trả lời)",
     mockup: "assets/img/LV1_OT2/15.png",
     imageWidth: 1200,
-    target: { x: 27, y: 40, w: 48, h: 8 } 
+    target: { x: 27.8, y: 40.6, w: 46, h: 8.2 } 
   },
   { 
     id: 16, 
@@ -194,7 +194,7 @@ window.QUIZ_LESSON_DATA = {
     question: "Bạn cần đóng (Close) cửa sổ trình duyệt hiển thị. Bạn nên nhấp hoặc nhấn vào biểu tượng nào? (Chọn biểu tượng trong khu vực trả lời)",
     mockup: "assets/img/LV1_OT2/16.png",
     imageWidth: 1200,
-    target: { x: 92, y: 2, w: 8, h: 9 } 
+    target: { x: 92.5, y: 2.4, w: 6.8, h: 8.1 } 
   },
   { 
     id: 17, 
@@ -238,7 +238,7 @@ window.QUIZ_LESSON_DATA = {
     question: "Bạn cần truy cập một trang web khác. Trên trang web được hiển thị, bạn nên nhập URL mới vào đâu? (Chọn vị trí chính xác trong khu vực trả lời)",
     mockup: "assets/img/LV1_OT2/20.png",
     imageWidth: 1200,
-    target: { x: 12, y: 11, w: 70, h: 8 } 
+    target: { x: 11.1, y: 11.3, w: 80.3, h: 7.9 } 
   },
    { id: 21, type: "single",
       question: "Khu vực nằm ở trên cùng cửa sổ trình duyệt để hiển thị URL trang web có tên là gì?",
@@ -349,6 +349,6 @@ window.QUIZ_LESSON_DATA = {
       question: "Nhi đang viết một báo cáo trên máy tính của mình. Bạn ấy được yêu cầu thụt lề dòng đầu tiên của mỗi đoạn một nữa inch. Nhi nên nhấn phím nào để thụt lề chính xác dòng đầu tiên?",
       mockup: "assets/img/LV1_OT2/30.png",
       imageWidth: 1200,
-      target: { x: 6, y: 47, w: 10, h: 13 } },
+      target: { x: 5.69, y: 33.05, w: 8.84, h: 12.99 } },
 ]
 };

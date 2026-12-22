@@ -15,13 +15,27 @@
   const goBtn = document.getElementById('btnGoToLesson');
   const level = document.body.getAttribute('data-level') || '1';
 
-  // Tự động hiển thị các bộ đề mới do giáo viên tạo trong trang Quản trị
+  // Tự động hiển thị các bộ đề mới từ data/lessons-manifest.js (đã đẩy lên server) & bản cục bộ trong trang Quản trị
   (function appendAdminCustomLessons() {
     try {
+      const mergedEntries = {};
+      if (window.LESSONS_MANIFEST && typeof window.LESSONS_MANIFEST === 'object') {
+        Object.keys(window.LESSONS_MANIFEST).forEach(id => {
+          const entry = window.LESSONS_MANIFEST[id];
+          if (entry && entry.available) mergedEntries[id] = entry;
+        });
+      }
       const raw = localStorage.getItem('ic3_admin_custom_manifest_v1');
-      if (!raw) return;
-      const customManifest = JSON.parse(raw);
-      if (!customManifest || typeof customManifest !== 'object') return;
+      if (raw) {
+        const customManifest = JSON.parse(raw);
+        if (customManifest && typeof customManifest === 'object') {
+          Object.keys(customManifest).forEach(id => {
+            if (customManifest[id]) mergedEntries[id] = customManifest[id];
+          });
+        }
+      }
+      const keys = Object.keys(mergedEntries);
+      if (keys.length === 0) return;
       const firstLessonInput = form && form.querySelector('input[name="lesson"]');
       const lessonGrid = firstLessonInput && firstLessonInput.closest('.options-grid');
       if (!lessonGrid) return;
@@ -31,8 +45,8 @@
           .map(inp => String(inp.value || '').trim().toUpperCase())
       );
 
-      Object.keys(customManifest).forEach(id => {
-        const entry = customManifest[id];
+      keys.forEach(id => {
+        const entry = mergedEntries[id];
         if (!entry || String(entry.level) !== String(level) || !entry.code) return;
         const codeUpper = String(entry.code).trim().toUpperCase();
         if (!codeUpper || existingCodes.has(codeUpper)) return;

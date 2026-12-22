@@ -455,7 +455,7 @@
       const override = getAdminLessonOverride(id);
       window.QUIZ_LESSON_DATA = null;
       const script = document.createElement('script');
-      script.src = `data/${id}.js`;
+      script.src = `data/${id}.js?t=${Date.now()}`;
       script.onload = () => {
         if (override) {
           const base = window.QUIZ_LESSON_DATA && typeof window.QUIZ_LESSON_DATA === 'object' ? window.QUIZ_LESSON_DATA : {};
@@ -563,6 +563,8 @@
         localStorage.setItem('quizZoom', String(currentZoom));
       } catch (e) {}
     }
+    syncAllPositionOverlays();
+    requestAnimationFrame(syncAllPositionOverlays);
   }
 
   function computeAndApplyAutoFit() {
@@ -733,7 +735,7 @@
       return;
     }
 
-    fetch('data/students.csv')
+    fetch(`data/students.csv?t=${Date.now()}`, { cache: 'no-store' })
       .then(response => {
         if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
         return response.text();
@@ -932,6 +934,7 @@
   }
 
   window.__onQuizImgLoad = function () {
+    syncAllPositionOverlays();
     scheduleAutoFit();
   };
 
@@ -1301,6 +1304,7 @@
   function renderContent(q) {
     const wrap = document.getElementById('contentWrap');
     if (!wrap) return;
+    disconnectPositionObserver();
     wrap.innerHTML = '';
     wrap.classList.remove('needs-answer-pulse');
 
@@ -1716,57 +1720,175 @@
     renderDots(q);
   }
 
-  function renderPosition(q, wrap) {
-    const inner = q.mockup
-      ? mockupHTML(q.mockup, q.imageWidth, q.imageHeight)
-      : (q.image ? imgWithFallback(q.image, 'position-image-' + q.id, q.imageWidth, q.imageHeight) : '');
-    wrap.innerHTML = `<div class="position-wrap"><div class="position-target-area" id="posArea">${inner}</div></div>`;
-    const area = document.getElementById('posArea');
+  let positionResizeObserver = null;
+  let reviewResizeObserver = null;
+
+  function disconnectPositionObserver() {
+    if (positionResizeObserver) {
+      positionResizeObserver.disconnect();
+      positionResizeObserver = null;
+    }
+  }
+
+  function disconnectReviewObserver() {
+    if (reviewResizeObserver) {
+      reviewResizeObserver.disconnect();
+      reviewResizeObserver = null;
+    }
+  }
+
+  function resolvePositionImageSrc(q) {
+    if (!q) return '';
+    if (q.image) return q.image;
+    if (q.mockup) return IMAGES[q.mockup] || q.mockup;
+    return '';
+  }
+
+  function getQuestionRevealTargets(q) {
+    if (!q) return [];
+    if (Array.isArray(q.targets) && q.targets.length > 0) return q.targets;
+    return q.target ? [q.target] : [];
+  }
+
+  function getQuestionHitTargets(q) {
+    const list = getQuestionRevealTargets(q).slice();
+    if (q && Array.isArray(q.extraHitTargets) && q.extraHitTargets.length > 0) {
+      q.extraHitTargets.forEach(t => { if (t) list.push(t); });
+    }
+    return list;
+  }
+
+  function isPointInQuestionTargets(pt, q) {
+    if (!pt || !q) return false;
+    const targets = getQuestionHitTargets(q);
+    return targets.some(t => isPointInTarget(pt, t));
+  }
+
+  function syncPositionOverlay(area) {
     if (!area) return;
+    const img = area.querySelector('img.position-base-img');
+    const overlay = area.querySelector('.position-overlay-layer');
+    if (!img || !overlay) return;
+    const cs = window.getComputedStyle(img);
+    const w = parseFloat(cs.width) || img.offsetWidth;
+    const h = parseFloat(cs.height) || img.offsetHeight;
+    if (w > 0 && h > 0) {
+      overlay.style.left = img.offsetLeft + 'px';
+      overlay.style.top = img.offsetTop + 'px';
+      overlay.style.width = w + 'px';
+      overlay.style.height = h + 'px';
+    }
+  }
+
+  function syncAllPositionOverlays() {
+    document.querySelectorAll('.position-target-area').forEach(syncPositionOverlay);
+  }
+
+  function bindPositionStageSync(area, isReview) {
+    const img = area ? area.querySelector('img.position-base-img') : null;
+    if (!img) return;
+    const sync = () => syncPositionOverlay(area);
+    if (img.complete && img.naturalWidth > 0) {
+      sync();
+    }
+    img.addEventListener('load', () => {
+      sync();
+      requestAnimationFrame(sync);
+    });
+    if (typeof ResizeObserver === 'function') {
+      if (isReview) {
+        disconnectReviewObserver();
+        reviewResizeObserver = new ResizeObserver(sync);
+        reviewResizeObserver.observe(img);
+      } else {
+        disconnectPositionObserver();
+        positionResizeObserver = new ResizeObserver(sync);
+        positionResizeObserver.observe(img);
+      }
+    }
+    requestAnimationFrame(sync);
+  }
+
+  function renderPositionOverlays(q, area) {
+    const overlay = area ? area.querySelector('.position-overlay-layer') : null;
+    if (!overlay) return;
+    overlay.innerHTML = '';
 
     const pos = state.clickPos[q.id];
     const locked = isQuestionLocked(q);
+    area.classList.toggle('is-locked', locked);
 
-    if (locked && q.target) {
-      const reveal = document.createElement('div');
-      reveal.className = 'target-reveal';
-      reveal.style.left = q.target.x + '%';
-      reveal.style.top = q.target.y + '%';
-      reveal.style.width = q.target.w + '%';
-      reveal.style.height = q.target.h + '%';
-      area.appendChild(reveal);
+    if (locked) {
+      getQuestionRevealTargets(q).forEach(t => {
+        const reveal = document.createElement('div');
+        reveal.className = 'target-reveal';
+        reveal.style.left = t.x + '%';
+        reveal.style.top = t.y + '%';
+        reveal.style.width = t.w + '%';
+        reveal.style.height = t.h + '%';
+        overlay.appendChild(reveal);
+      });
     }
 
     if (pos) {
       const marker = document.createElement('div');
-      const ok = q.target ? isPointInTarget(pos, q.target) : false;
+      const ok = isPointInQuestionTargets(pos, q);
       marker.className = 'click-marker' + (locked ? (ok ? ' correct' : ' wrong') : '');
       marker.style.left = pos.x + '%';
       marker.style.top = pos.y + '%';
       if (locked) {
         marker.innerHTML = icon(ok ? 'check' : 'x', { size: 13, strokeWidth: 3 });
         const fbImg = document.createElement('img');
-        fbImg.className = `ans-feedback-img click-marker-feedback ${ok ? 'correct' : 'wrong'}`;
+        const flipLeft = pos.x > 82 ? ' flip-left' : '';
+        fbImg.className = `ans-feedback-img click-marker-feedback ${ok ? 'correct' : 'wrong'}${flipLeft}`;
         fbImg.src = TRAINING_FEEDBACK_IMAGES[ok ? 'correct' : 'wrong'];
         fbImg.alt = ok ? 'Đúng' : 'Chưa đúng';
         fbImg.draggable = false;
         fbImg.style.left = pos.x + '%';
-        fbImg.style.top = pos.y + '%';
-        area.appendChild(fbImg);
+        fbImg.style.top = Math.max(8, Math.min(92, pos.y)) + '%';
+        overlay.appendChild(fbImg);
       }
-      area.appendChild(marker);
+      overlay.appendChild(marker);
     }
+
+    syncPositionOverlay(area);
+  }
+
+  function renderPosition(q, wrap) {
+    const src = resolvePositionImageSrc(q);
+    const label = 'position-image-' + q.id;
+    const imgHtml = src
+      ? `<img class="position-base-img" src="${escapeHTML(src)}" alt="${escapeHTML(label)}" data-key="${escapeHTML(label)}" draggable="false" onload="window.__onQuizImgLoad && window.__onQuizImgLoad()" onerror="window.__imgFallback(this)">`
+      : `<div class="img-missing">Chưa gắn ảnh cho câu hỏi vị trí #${q.id}</div>`;
+    wrap.innerHTML = `<div class="position-wrap"><div class="position-target-area" id="posArea">${imgHtml}<div class="position-overlay-layer" id="posOverlay"></div></div></div>`;
+    const area = document.getElementById('posArea');
+    if (!area) return;
+
+    renderPositionOverlays(q, area);
+    bindPositionStageSync(area, false);
 
     area.addEventListener('click', e => {
       if (isQuestionLocked(q)) return;
-      const rect = area.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 100;
-      const y = ((e.clientY - rect.top) / rect.height) * 100;
+      const img = area.querySelector('img.position-base-img');
+      if (!img) return;
+      const rect = img.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+        return;
+      }
+      const x = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const y = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
       state.clickPos[q.id] = { x, y };
       state.answers[q.id] = { x, y };
       state.feedbackShown = false;
       saveSession();
-      renderContent(q);
+      renderPositionOverlays(q, area);
+      const wrapEl = document.getElementById('contentWrap');
+      if (wrapEl) {
+        wrapEl.classList.remove('needs-answer-pulse');
+        const oldBar = wrapEl.querySelector('.visual-feedback-bar');
+        if (oldBar) oldBar.remove();
+      }
       renderDots(q);
     });
   }
@@ -1775,6 +1897,7 @@
      CHẤM ĐIỂM & KẾT QUẢ
      ========================================================= */
   function isPointInTarget(pt, target) {
+    if (!pt || !target) return false;
     return pt.x >= target.x && pt.x <= target.x + target.w &&
            pt.y >= target.y && pt.y <= target.y + target.h;
   }
@@ -1803,7 +1926,7 @@
       return { correctUnits, totalUnits: q.left.length, fullyCorrect: correctUnits === q.left.length };
     }
     if (q.type === 'position') {
-      const correct = a ? isPointInTarget(a, q.target) : false;
+      const correct = a ? isPointInQuestionTargets(a, q) : false;
       return { correctUnits: correct ? 1 : 0, totalUnits: 1, fullyCorrect: correct };
     }
     return { correctUnits: 0, totalUnits: 1, fullyCorrect: false };
@@ -2105,20 +2228,34 @@
         html += `<div class="review-answer-line ${ok ? 'correct' : 'wrong'}">${icon(ok ? 'check-circle' : 'x-circle', { size: 16 })} <span>${txt} → Bạn: ${yourRi !== undefined ? q.right[yourRi].label : '(chưa)'} | Đúng: ${q.right[correctRi].label}</span></div>`;
       });
     } else if (q.type === 'position') {
-      const ok = a ? isPointInTarget(a, q.target) : false;
+      const ok = a ? isPointInQuestionTargets(a, q) : false;
+      const src = resolvePositionImageSrc(q);
+      const revealHtml = getQuestionRevealTargets(q)
+        .map(t => `<div class="target-reveal" style="left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%;"></div>`)
+        .join('');
+      const imgHtml = src
+        ? `<img class="position-base-img" src="${escapeHTML(src)}" alt="position-review-${q.id}" draggable="false" onerror="window.__imgFallback(this)">`
+        : `<div class="img-missing">Chưa gắn ảnh cho câu hỏi vị trí #${q.id}</div>`;
       html += `<div class="review-answer-line ${ok ? 'correct' : 'wrong'}">${icon(ok ? 'check-circle' : 'x-circle', { size: 16 })} <span>${ok ? 'Bạn đã chọn đúng vị trí.' : 'Bạn đã chọn sai vị trí.'}</span></div>`;
-      html += `<div style="position:relative;display:inline-block;margin-top:10px;">${q.mockup ? mockupHTML(q.mockup, q.imageWidth, q.imageHeight) : (q.image ? imgWithFallback(q.image, 'position-image-' + q.id, q.imageWidth, q.imageHeight) : '')}
-        <div class="target-reveal" style="left:${q.target.x}%;top:${q.target.y}%;width:${q.target.w}%;height:${q.target.h}%;"></div>
-        ${a ? `<div class="click-marker ${ok ? 'correct' : 'wrong'}" style="left:${a.x}%;top:${a.y}%;position:absolute;">${icon(ok ? 'check' : 'x', { size: 12, strokeWidth: 3 })}</div>` : ''}
+      html += `<div class="position-target-area review-position-stage" id="reviewPosArea">${imgHtml}
+        <div class="position-overlay-layer">
+          ${revealHtml}
+          ${a ? `<div class="click-marker ${ok ? 'correct' : 'wrong'}" style="left:${a.x}%;top:${a.y}%;">${icon(ok ? 'check' : 'x', { size: 12, strokeWidth: 3 })}</div>` : ''}
+        </div>
       </div>`;
     }
 
     html += '<div class="modal-actions"><button type="button" class="btn btn-primary" id="btnCloseReview">Đóng</button></div>';
     box.innerHTML = html;
     document.getElementById('btnCloseReview').addEventListener('click', () => {
+      disconnectReviewObserver();
       document.getElementById('reviewModal').classList.add('hidden');
     });
     document.getElementById('reviewModal').classList.remove('hidden');
+    const reviewArea = document.getElementById('reviewPosArea');
+    if (reviewArea) {
+      bindPositionStageSync(reviewArea, true);
+    }
   }
 
   /* =========================================================
@@ -2394,8 +2531,12 @@
     document.getElementById('btnZoomAuto').addEventListener('click', enableAutoFit);
 
     window.addEventListener('resize', () => {
+      syncAllPositionOverlays();
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(scheduleAutoFit, 100);
+      resizeTimer = setTimeout(() => {
+        scheduleAutoFit();
+        syncAllPositionOverlays();
+      }, 100);
     });
 
     // Lưu phiên tức thì khi học sinh đóng tab / reload / chuyển tab

@@ -8,7 +8,7 @@
   /* =========================================================
      CẤU HÌNH & HẰNG SỐ ĐỒNG BỘ DỰ ÁN
      ========================================================= */
-  const DEFAULT_ADMIN_PIN = 'admin123';
+  const DEFAULT_ADMIN_PIN = 'admin';
   const DEFAULT_SHEET_ID = '1Ybd-H2zGDZlt_12lce-TncMZJJkGgv9oDbtOm9VUQo4';
   const DEFAULT_SHEET_TABS = [
     { name: 'TH Hoàng Minh Đạo', gid: '442270158' },
@@ -22,6 +22,7 @@
   const STORAGE_KEYS = {
     AUTH: 'ic3_admin_auth',
     SETTINGS: 'ic3_admin_settings_v1',
+    GITHUB: 'ic3_admin_github_v1',
     STUDENTS: 'ic3_admin_students_v1',
     CUSTOM_MANIFEST: 'ic3_admin_custom_manifest_v1',
     LESSON_PREFIX: 'ic3_admin_lesson_override_',
@@ -76,7 +77,7 @@
   // Tổng số câu chuẩn của từng bộ đề để tính chính xác tỷ lệ % từ điểm thô Google Sheets
   const KNOWN_LESSON_TOTALS = {
     lv1_ot1: 30, lv1_ot2: 30, lv1_ot3: 38, lv1_gm1: 30, lv1_gm2: 30,
-    lv2_ot1: 36, lv2_ot2: 36, lv2_ot3: 36, lv2_ot4: 36, lv2_ot5: 16, lv2_gm1: 33, lv2_gm2: 33,
+    lv2_ot1: 36, lv2_ot2: 36, lv2_ot3: 36, lv2_ot4: 36, lv2_ot5: 14, lv2_gm1: 33, lv2_gm2: 33,
     lv3_ot1: 42, lv3_ot2: 42, lv3_ot3: 42, lv3_ot4: 34
   };
 
@@ -97,6 +98,12 @@
   const appState = {
     activeTab: 'reports',
     settings: loadSettings(),
+    github: loadGithubConfig(),
+    isPublishingGithub: false,
+    publishedState: {
+      students: null,
+      lessons: {}
+    },
     students: [],
     studentsFromOverride: false,
     studentsFileHandle: null,
@@ -344,7 +351,7 @@
             pinHash = hashAdminPassword(parsed.pin);
             isCustomPin = parsed.pin !== DEFAULT_ADMIN_PIN;
           }
-          if (!pinHash) {
+          if (!pinHash || !isCustomPin) {
             pinHash = defaultHash;
             isCustomPin = false;
           }
@@ -375,6 +382,271 @@
     updateAuthHintUI();
   }
 
+  /* =========================================================
+     KẾT NỐI GITHUB API (ĐẨY THẲNG DỮ LIỆU LÊN SERVER / PAGES)
+     ========================================================= */
+  function detectDefaultGithubConfig() {
+    let owner = 'tinhocthayanh';
+    let repo = 'tieuhoc';
+    try {
+      const host = (window.location.hostname || '').toLowerCase();
+      const mHost = /^([a-z0-9-]+)\.github\.io$/i.exec(host);
+      if (mHost) {
+        owner = mHost[1];
+        const segs = (window.location.pathname || '').split('/').filter(Boolean);
+        if (segs.length > 0 && !/\.html?$/i.test(segs[0])) {
+          repo = segs[0];
+        } else {
+          repo = `${owner}.github.io`;
+        }
+      }
+    } catch (e) {}
+    return { owner, repo, branch: 'main', token: '', autoPublish: false };
+  }
+
+  function loadGithubConfig() {
+    const defaults = detectDefaultGithubConfig();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.GITHUB);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            owner: String(parsed.owner || defaults.owner).trim(),
+            repo: String(parsed.repo || defaults.repo).trim(),
+            branch: String(parsed.branch || defaults.branch).trim() || 'main',
+            token: String(parsed.token || '').trim(),
+            autoPublish: !!parsed.autoPublish
+          };
+        }
+      }
+    } catch (e) {}
+    return defaults;
+  }
+
+  function saveGithubConfig(next) {
+    const merged = Object.assign({}, appState.github, next);
+    appState.github = {
+      owner: String(merged.owner || '').trim(),
+      repo: String(merged.repo || '').trim(),
+      branch: String(merged.branch || 'main').trim() || 'main',
+      token: String(merged.token || '').trim(),
+      autoPublish: !!merged.autoPublish
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.GITHUB, JSON.stringify(appState.github));
+    } catch (e) {}
+    updateGithubStatusUI();
+  }
+
+  function isGithubConfigured(cfg) {
+    const g = cfg || appState.github;
+    return !!(g && g.owner && g.repo && g.branch && g.token);
+  }
+
+  function updateGithubStatusUI() {
+    const g = appState.github || detectDefaultGithubConfig();
+    const ok = isGithubConfigured(g);
+    const pill = document.getElementById('githubStatusPill');
+    const txt = document.getElementById('githubStatusText');
+    if (pill && txt) {
+      pill.className = `gh-pill ${ok ? 'connected' : 'unconfigured'}`;
+      txt.textContent = ok
+        ? `GitHub: ${g.owner}/${g.repo}${g.autoPublish ? ' (Tự động)' : ''}`
+        : 'Chưa kết nối GitHub';
+      pill.title = ok
+        ? `Đã kết nối ${g.owner}/${g.repo} (nhánh ${g.branch}). Bấm để chỉnh cấu hình GitHub.`
+        : 'Bấm để cấu hình GitHub Token và lưu trực tiếp bộ đề lên server.';
+    }
+    const badge = document.getElementById('ghSettingsBadge');
+    if (badge) {
+      badge.className = `gh-mini-badge ${ok ? 'connected' : ''}`;
+      badge.textContent = ok ? `Đã kết nối (${g.owner}/${g.repo})` : 'Chưa cấu hình';
+    }
+    const clearBtn = document.getElementById('btnClearGithubToken');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !(g && g.token));
+  }
+
+  function utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(String(str || ''));
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function mapGithubHttpError(status, payload, cfg) {
+    const apiMsg = (payload && payload.message) ? String(payload.message) : '';
+    if (status === 401) {
+      return 'Token GitHub không hợp lệ hoặc đã hết hạn (HTTP 401). Hãy kiểm tra lại Token trong Cài đặt kết nối.';
+    }
+    if (status === 403) {
+      return `Token thiếu quyền ghi vào kho ${cfg.owner}/${cfg.repo} (HTTP 403). Hãy cấp quyền "Contents: Read and write" cho Token.`;
+    }
+    if (status === 404) {
+      return `Không tìm thấy kho ${cfg.owner}/${cfg.repo} hoặc nhánh "${cfg.branch}" (HTTP 404). Hãy kiểm tra lại Owner, Repo, Branch và quyền truy cập repo của Token.`;
+    }
+    if (status === 409) {
+      return 'Xung đột phiên bản tệp trên GitHub (HTTP 409). Vui lòng thử bấm lại một lần nữa.';
+    }
+    if (status === 422) {
+      return `GitHub từ chối dữ liệu gửi lên (HTTP 422${apiMsg ? ': ' + apiMsg : ''}).`;
+    }
+    return `Lỗi GitHub API (HTTP ${status}${apiMsg ? ': ' + apiMsg : ''}).`;
+  }
+
+  async function githubApiRequest(cfg, apiPath, options) {
+    const opts = options || {};
+    const url = `https://api.github.com${apiPath}`;
+    const headers = Object.assign({
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      Authorization: `Bearer ${cfg.token}`
+    }, opts.headers || {});
+    const fetchOpts = {
+      method: opts.method || 'GET',
+      headers,
+      cache: 'no-store'
+    };
+    if (opts.body !== undefined) {
+      fetchOpts.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
+      if (!headers['Content-Type']) headers['Content-Type'] = 'application/json; charset=utf-8';
+    }
+
+    let res;
+    try {
+      res = await fetch(url, fetchOpts);
+    } catch (netErr) {
+      throw new Error('Không thể kết nối tới api.github.com. Hãy kiểm tra kết nối mạng Internet.');
+    }
+
+    let payload = null;
+    try {
+      payload = await res.json();
+    } catch (e) {}
+
+    return { ok: res.ok, status: res.status, payload };
+  }
+
+  function encodeRepoPath(repoPath) {
+    return String(repoPath || '')
+      .split('/')
+      .filter(Boolean)
+      .map(encodeURIComponent)
+      .join('/');
+  }
+
+  async function githubGetFileSha(cfg, repoPath) {
+    const encodedPath = encodeRepoPath(repoPath);
+    const refParam = encodeURIComponent(cfg.branch || 'main');
+    const resp = await githubApiRequest(
+      cfg,
+      `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}?ref=${refParam}`
+    );
+    if (resp.ok && resp.payload && resp.payload.sha) {
+      return resp.payload.sha;
+    }
+    if (resp.status === 404) {
+      return null; // Tệp mới chưa tồn tại trên repo
+    }
+    throw new Error(mapGithubHttpError(resp.status, resp.payload, cfg));
+  }
+
+  async function githubUpsertFile(cfg, repoPath, textContent, commitMessage, attempt) {
+    const tries = attempt || 1;
+    const sha = await githubGetFileSha(cfg, repoPath);
+    const encodedPath = encodeRepoPath(repoPath);
+    const body = {
+      message: commitMessage,
+      content: utf8ToBase64(textContent),
+      branch: cfg.branch || 'main'
+    };
+    if (sha) body.sha = sha;
+
+    const resp = await githubApiRequest(
+      cfg,
+      `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${encodedPath}`,
+      { method: 'PUT', body }
+    );
+    if (resp.ok && resp.payload) {
+      return {
+        path: repoPath,
+        sha: (resp.payload.content && resp.payload.content.sha) || '',
+        commitSha: (resp.payload.commit && resp.payload.commit.sha) || '',
+        commitUrl: (resp.payload.commit && resp.payload.commit.html_url) || `https://github.com/${cfg.owner}/${cfg.repo}/commits/${cfg.branch}`
+      };
+    }
+    if (resp.status === 409 && tries < 2) {
+      return githubUpsertFile(cfg, repoPath, textContent, commitMessage, tries + 1);
+    }
+    throw new Error(mapGithubHttpError(resp.status, resp.payload, cfg));
+  }
+
+  async function testGithubConnection(cfg) {
+    if (!cfg.owner || !cfg.repo) {
+      throw new Error('Vui lòng nhập đầy đủ Tài khoản (Owner) và Tên Repo.');
+    }
+    if (!cfg.token) {
+      throw new Error('Vui lòng nhập GitHub Personal Access Token.');
+    }
+    const repoResp = await githubApiRequest(
+      cfg,
+      `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`
+    );
+    if (!repoResp.ok) {
+      throw new Error(mapGithubHttpError(repoResp.status, repoResp.payload, cfg));
+    }
+    const branchName = cfg.branch || (repoResp.payload && repoResp.payload.default_branch) || 'main';
+    const branchResp = await githubApiRequest(
+      cfg,
+      `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/branches/${encodeURIComponent(branchName)}`
+    );
+    if (!branchResp.ok) {
+      throw new Error(`Không tìm thấy nhánh "${branchName}" trong kho ${cfg.owner}/${cfg.repo} (HTTP ${branchResp.status}).`);
+    }
+    const canPush = repoResp.payload && repoResp.payload.permissions ? repoResp.payload.permissions.push : null;
+    if (canPush === false) {
+      throw new Error(`Đã thấy kho ${cfg.owner}/${cfg.repo} nhưng Token chỉ có quyền đọc — hãy bật quyền "Contents: Read and write".`);
+    }
+    return {
+      fullName: (repoResp.payload && repoResp.payload.full_name) || `${cfg.owner}/${cfg.repo}`,
+      branch: branchName,
+      isPrivate: !!(repoResp.payload && repoResp.payload.private)
+    };
+  }
+
+  function openSettingsModal(focusGithub) {
+    document.getElementById('setSheetId').value = appState.settings.sheetId || DEFAULT_SHEET_ID;
+    document.getElementById('setSheetName').value = appState.settings.sheetName || '';
+    const g = appState.github || detectDefaultGithubConfig();
+    document.getElementById('setGhOwner').value = g.owner || '';
+    document.getElementById('setGhRepo').value = g.repo || '';
+    document.getElementById('setGhBranch').value = g.branch || 'main';
+    const tokInp = document.getElementById('setGhToken');
+    if (tokInp) {
+      tokInp.value = g.token || '';
+      tokInp.type = 'password';
+    }
+    document.getElementById('setGhAutoPublish').checked = !!g.autoPublish;
+    const statusBox = document.getElementById('ghTestStatus');
+    if (statusBox) {
+      statusBox.className = 'gh-test-status hidden';
+      statusBox.textContent = '';
+    }
+    updateAuthHintUI();
+    updateGithubStatusUI();
+    openModal('settingsModal');
+    if (focusGithub && tokInp) {
+      setTimeout(() => {
+        const sec = document.getElementById('ghSettingsSection');
+        if (sec && typeof sec.scrollIntoView === 'function') sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        tokInp.focus();
+      }, 60);
+    }
+  }
+
   function verifyAdminPassword(candidate) {
     const entered = String(candidate || '');
     const currentHash = appState.settings.pinHash || getDefaultPinHash();
@@ -384,11 +656,7 @@
   function updateAuthHintUI() {
     const hintEl = document.getElementById('adminAuthHint');
     if (hintEl) {
-      if (appState.settings.isCustomPin) {
-        hintEl.innerHTML = 'Đang bảo vệ bằng mật khẩu quản trị riêng';
-      } else {
-        hintEl.innerHTML = 'Mặc định: <code>admin123</code> (có thể đổi trong Quản trị)';
-      }
+      hintEl.textContent = '';
     }
     const settingsSummary = document.getElementById('settingsPwdSummary');
     if (settingsSummary) {
@@ -681,13 +949,28 @@
     const customCount = Object.keys(loadCustomManifest()).length;
 
     const dirtyParts = [];
-    if (appState.studentsFromOverride) dirtyParts.push('DS học sinh');
+    if (appState.studentsFromOverride && !appState.publishedState.students) dirtyParts.push('DS học sinh');
     if (customCount > 0) dirtyParts.push(`${customCount} bộ đề mới`);
-    else if (overrideLessonCount > 0) dirtyParts.push(`${overrideLessonCount} bộ đề`);
+    else if (overrideLessonCount > 0) {
+      let unpublishedLessons = 0;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(STORAGE_KEYS.LESSON_PREFIX)) {
+            const lid = k.slice(STORAGE_KEYS.LESSON_PREFIX.length);
+            if (!appState.publishedState.lessons[lid]) unpublishedLessons++;
+          }
+        }
+      } catch (e) { unpublishedLessons = overrideLessonCount; }
+      if (unpublishedLessons > 0) dirtyParts.push(`${unpublishedLessons} bộ đề`);
+    }
 
     if (dirtyParts.length > 0) {
       badge.className = 'sync-pill dirty';
-      txt.textContent = `Đã sửa cục bộ: ${dirtyParts.join(', ')}`;
+      txt.textContent = `Chưa đẩy lên server: ${dirtyParts.join(', ')}`;
+    } else if (appState.publishedState.students || Object.keys(appState.publishedState.lessons).length > 0) {
+      badge.className = 'sync-pill clean';
+      txt.textContent = 'Đã đẩy bản mới lên GitHub';
     } else {
       badge.className = 'sync-pill clean';
       txt.textContent = 'Đang đồng bộ từ file gốc';
@@ -831,10 +1114,14 @@
     try {
       localStorage.setItem(STORAGE_KEYS.STUDENTS, JSON.stringify(appState.students));
       appState.studentsFromOverride = true;
+      appState.publishedState.students = null;
     } catch (e) {
       showToast('Không lưu được vào bộ nhớ trình duyệt.', 'error');
     }
     onStudentsUpdated();
+    if (appState.github && appState.github.autoPublish && isGithubConfigured()) {
+      publishStudentsToGithub({ silentPrompt: true });
+    }
   }
 
   function onStudentsUpdated() {
@@ -842,14 +1129,31 @@
 
     const banner = document.getElementById('studentsSyncBanner');
     const titleEl = document.getElementById('studentsSyncTitle');
+    const descEl = document.getElementById('studentsSyncDesc');
     const revertBtn = document.getElementById('btnRevertStudents');
-    if (appState.studentsFromOverride) {
+    const pubInfo = appState.publishedState.students;
+    if (pubInfo) {
+      banner.classList.remove('has-changes');
+      banner.classList.add('is-published');
+      titleEl.textContent = `Đã đẩy danh sách học sinh lên GitHub (${appState.students.length} HS • lúc ${pubInfo.at})`;
+      if (descEl) {
+        descEl.innerHTML = `Tệp <code>data/students.csv</code> đã được commit lên server. GitHub Pages sẽ cập nhật cho mọi máy sau khoảng 30–60 giây. <a class="sync-commit-link" href="${escapeHTML(pubInfo.commitUrl)}" target="_blank" rel="noopener noreferrer">Xem commit ↗</a>`;
+      }
+      revertBtn.classList.toggle('hidden', !appState.studentsFromOverride);
+    } else if (appState.studentsFromOverride) {
+      banner.classList.remove('is-published');
       banner.classList.add('has-changes');
-      titleEl.textContent = `Đã chỉnh sửa cục bộ (${appState.students.length} học sinh) — đã áp dụng ngay cho trang làm bài`;
+      titleEl.textContent = `Đã chỉnh sửa cục bộ (${appState.students.length} học sinh) — bấm "Lưu lên GitHub" để áp dụng cho mọi máy`;
+      if (descEl) {
+        descEl.innerHTML = 'Thay đổi hiện chỉ mới lưu trong trình duyệt này. Bấm <b>Lưu lên GitHub</b> để đẩy thẳng tệp <code>data/students.csv</code> lên server (hoặc lưu về máy).';
+      }
       revertBtn.classList.remove('hidden');
     } else {
-      banner.classList.remove('has-changes');
+      banner.classList.remove('has-changes', 'is-published');
       titleEl.textContent = `Đang sử dụng danh sách gốc từ data/students.csv (${appState.students.length} học sinh)`;
+      if (descEl) {
+        descEl.innerHTML = 'Mọi chỉnh sửa áp dụng ngay trên trình duyệt này. Bấm <b>Lưu lên GitHub</b> để cập nhật thẳng tệp <code>data/students.csv</code> lên server hoặc lưu về máy.';
+      }
       revertBtn.classList.add('hidden');
     }
 
@@ -1212,6 +1516,48 @@
     }
 
     downloadStudentsCSVCopy();
+  }
+
+  async function publishStudentsToGithub(opts) {
+    const options = opts || {};
+    if (appState.isPublishingGithub) {
+      if (!options.silentPrompt) showToast('Đang có tiến trình đẩy dữ liệu lên GitHub, vui lòng đợi vài giây...', 'info');
+      return false;
+    }
+    if (!isGithubConfigured()) {
+      if (!options.silentPrompt) {
+        showToast('Chưa cấu hình GitHub Token. Hãy nhập thông tin kho GitHub trong Cài đặt kết nối.', 'warning');
+        openSettingsModal(true);
+      }
+      return false;
+    }
+    const btn = document.getElementById('btnPublishStudentsGithub');
+    const lbl = document.getElementById('btnPublishStudentsGithubLabel');
+    const prevLabel = lbl ? lbl.textContent : 'Lưu lên GitHub';
+    appState.isPublishingGithub = true;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = 'Đang đẩy lên GitHub...';
+
+    try {
+      const content = buildStudentsCSVContent();
+      const msg = `Admin: cập nhật data/students.csv (${appState.students.length} học sinh)`;
+      const res = await githubUpsertFile(appState.github, 'data/students.csv', content, msg);
+      appState.publishedState.students = {
+        at: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        commitUrl: res.commitUrl,
+        sha: res.sha
+      };
+      onStudentsUpdated();
+      showToast(`Đã đẩy data/students.csv (${appState.students.length} HS) lên GitHub! Trang web sẽ cập nhật sau ~30–60 giây.`, 'success');
+      return true;
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Đẩy data/students.csv lên GitHub thất bại.', 'error');
+      return false;
+    } finally {
+      appState.isPublishingGithub = false;
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = prevLabel;
+    }
   }
 
   function mergeStudentsFromRecords(records, opts) {
@@ -3185,7 +3531,19 @@
       return;
     }
 
-    const header = ['STT', 'Họ và tên đệm', 'Tên', 'Lớp', 'Trường', 'Trạng thái', 'Điểm', 'Tỷ lệ (%)', 'Số lần nộp', 'Bài học', 'Chế độ', 'Ngày nộp', 'Giờ nộp', 'Thời gian làm'];
+    // Đồng bộ định dạng cột đầu & số điểm đơn lẻ giống Bảng điểm tất cả bộ đề:
+    // STT, Họ và tên đệm, Tên, Lớp, [LVx CODE hoặc Điểm], Tỷ lệ (%), Trạng thái, Số lần nộp, [Bài học nếu chọn tất cả], Chế độ, Ngày nộp, Giờ nộp, Thời gian làm
+    const selectedLessonId = (document.getElementById('repLesson') && document.getElementById('repLesson').value) || 'all';
+    const isSingleLesson = selectedLessonId && selectedLessonId !== 'all';
+    const manifest = getMergedManifest();
+    const lessonMeta = isSingleLesson ? manifest[selectedLessonId] : null;
+    const scoreColHeader = lessonMeta
+      ? (lessonMeta.level ? `LV${lessonMeta.level} ${lessonMeta.code}` : lessonMeta.code)
+      : (isSingleLesson ? selectedLessonId.toUpperCase() : 'Điểm');
+
+    const header = isSingleLesson
+      ? ['STT', 'Họ và tên đệm', 'Tên', 'Lớp', scoreColHeader, 'Tỷ lệ (%)', 'Trạng thái', 'Số lần nộp', 'Chế độ', 'Ngày nộp', 'Giờ nộp', 'Thời gian làm']
+      : ['STT', 'Họ và tên đệm', 'Tên', 'Lớp', scoreColHeader, 'Tỷ lệ (%)', 'Trạng thái', 'Số lần nộp', 'Bài học', 'Chế độ', 'Ngày nộp', 'Giờ nộp', 'Thời gian làm'];
     const lines = [header.map(csvEscapeCell).join(',')];
 
     rows.forEach(r => {
@@ -3193,30 +3551,33 @@
         ? 'Đã hoàn thành'
         : (r.status === 'in_progress' ? `Đang làm dở (${r.activeInfo ? r.activeInfo.answeredCount : 0}/${r.activeInfo ? r.activeInfo.totalQuestions : '?'})` : 'Chưa hoàn thành');
       const c = r.chosen;
-      const scoreVal = c && c.score !== null ? (c.totalQuestions ? `${c.score}/${c.totalQuestions}` : String(c.score)) : '';
-      const pctVal = c && c.percentage !== null ? `${c.percentage}%` : '';
+      const scoreVal = c && typeof c.score === 'number' && !isNaN(c.score) ? String(c.score) : '';
+      const pctVal = c && c.percentage !== null && c.percentage !== undefined ? `${c.percentage}%` : '';
       const lessonVal = c ? (c.lessonId ? getLessonDisplayName(c.lessonId) : c.fileName) : '';
       const modeVal = c ? (c.mode === 'testing' ? 'Testing' : 'Training') : '';
 
-      lines.push([
+      const rowOut = [
         r.stt,
         r.hoTenDem,
         r.ten,
         r.student.class,
-        r.student.school,
-        statusText,
         scoreVal,
         pctVal,
-        r.attempts,
-        lessonVal,
+        statusText,
+        r.attempts
+      ];
+      if (!isSingleLesson) rowOut.push(lessonVal);
+      rowOut.push(
         modeVal,
         c ? c.dateStr : '',
         c ? c.timeStr : '',
         c ? c.durationStr : ''
-      ].map(csvEscapeCell).join(','));
+      );
+      lines.push(rowOut.map(csvEscapeCell).join(','));
     });
 
-    const filename = `BaoCao_Lop_${safeClass}_${getTodayKey()}.csv`;
+    const safeLesson = isSingleLesson ? '_' + scoreColHeader.replace(/[^\w\-]+/g, '_') : '';
+    const filename = `BaoCao_Lop_${safeClass}${safeLesson}_${getTodayKey()}.csv`;
     triggerDownload(filename, '\uFEFF' + lines.join('\r\n') + '\r\n', 'text/csv;charset=utf-8');
     showToast(`Đã xuất báo cáo ${filename}`, 'success');
   }
@@ -3334,6 +3695,7 @@
         JSON.stringify(appState.currentLesson)
       );
       appState.currentLessonFromOverride = true;
+      delete appState.publishedState.lessons[appState.currentLessonId];
     } catch (e) {
       showToast('Không thể lưu bộ đề vào bộ nhớ trình duyệt.', 'error');
     }
@@ -3341,6 +3703,9 @@
     populateReportFilterDropdowns();
     renderLessonEditorUI();
     updateGlobalSyncBadge();
+    if (appState.github && appState.github.autoPublish && isGithubConfigured()) {
+      publishCurrentLessonToGithub({ silentPrompt: true });
+    }
   }
 
   function renderLessonEditorUI() {
@@ -3348,26 +3713,48 @@
     if (!lesson) return;
 
     const titleEl = document.getElementById('lessonSyncTitle');
+    const descEl = document.getElementById('lessonSyncDesc');
     const revertBtn = document.getElementById('btnRevertLesson');
     const delBtn = document.getElementById('btnDeleteCustomLesson');
     const manifestBtn = document.getElementById('btnExportManifestJs');
     const banner = titleEl.closest('.sync-banner');
     const customEntry = isCustomLesson(lesson.id);
     const hasAnyCustom = Object.keys(loadCustomManifest()).length > 0;
+    const pubInfo = appState.publishedState.lessons[lesson.id];
 
-    if (customEntry) {
+    if (pubInfo) {
+      banner.classList.remove('has-changes');
+      banner.classList.add('is-published');
+      titleEl.textContent = `Đã đẩy bộ đề ${lesson.id.toUpperCase()} (${lesson.questions.length} câu) lên GitHub lúc ${pubInfo.at}`;
+      if (descEl) {
+        descEl.innerHTML = `Tệp <code>data/${escapeHTML(lesson.id)}.js</code>${pubInfo.withManifest ? ' & <code>data/lessons-manifest.js</code>' : ''} đã được commit lên server. GitHub Pages sẽ cập nhật cho mọi học sinh sau ~30–60 giây. <a class="sync-commit-link" href="${escapeHTML(pubInfo.commitUrl)}" target="_blank" rel="noopener noreferrer">Xem commit ↗</a>`;
+      }
+      revertBtn.classList.toggle('hidden', customEntry || !appState.currentLessonFromOverride);
+      if (delBtn) delBtn.classList.toggle('hidden', !customEntry);
+    } else if (customEntry) {
+      banner.classList.remove('is-published');
       banner.classList.add('has-changes');
-      titleEl.textContent = `Bộ đề mới tạo ${lesson.id.toUpperCase()} (${lesson.questions.length} câu) — xuất ${lesson.id}.js & manifest.js để lưu vĩnh viễn`;
+      titleEl.textContent = `Bộ đề mới tạo ${lesson.id.toUpperCase()} (${lesson.questions.length} câu) — bấm "Lưu lên GitHub" để phát hành cho mọi máy`;
+      if (descEl) {
+        descEl.innerHTML = `Bấm <b>Lưu lên GitHub</b> để đẩy đồng thời <code>data/${escapeHTML(lesson.id)}.js</code> và <code>data/lessons-manifest.js</code> lên server (hoặc xuất file về máy).`;
+      }
       revertBtn.classList.add('hidden');
       if (delBtn) delBtn.classList.remove('hidden');
     } else if (appState.currentLessonFromOverride) {
+      banner.classList.remove('is-published');
       banner.classList.add('has-changes');
-      titleEl.textContent = `Bộ đề ${lesson.id.toUpperCase()} đang dùng bản chỉnh sửa cục bộ (${lesson.questions.length} câu)`;
+      titleEl.textContent = `Bộ đề ${lesson.id.toUpperCase()} đang có chỉnh sửa chưa đẩy lên server (${lesson.questions.length} câu)`;
+      if (descEl) {
+        descEl.innerHTML = `Thay đổi mới lưu tạm trên trình duyệt này. Bấm <b>Lưu lên GitHub</b> để ghi đè <code>data/${escapeHTML(lesson.id)}.js</code> lên server cho mọi học sinh thấy ngay.`;
+      }
       revertBtn.classList.remove('hidden');
       if (delBtn) delBtn.classList.add('hidden');
     } else {
-      banner.classList.remove('has-changes');
+      banner.classList.remove('has-changes', 'is-published');
       titleEl.textContent = `Bộ đề ${lesson.id.toUpperCase()} — bản gốc từ data/${lesson.id}.js (${lesson.questions.length} câu)`;
+      if (descEl) {
+        descEl.innerHTML = 'Mọi chỉnh sửa áp dụng ngay trên máy này; bấm <b>Lưu lên GitHub</b> để cập nhật trực tiếp lên server cho mọi học sinh (hoặc xuất file .js về máy).';
+      }
       revertBtn.classList.add('hidden');
       if (delBtn) delBtn.classList.add('hidden');
     }
@@ -3562,6 +3949,13 @@
     if (q.image) extra.image = q.image;
     if (q.imageWidth) extra.imageWidth = q.imageWidth;
     if (q.imageHeight) extra.imageHeight = q.imageHeight;
+    if (q.keepRightOrder !== undefined) extra.keepRightOrder = !!q.keepRightOrder;
+    if (q.leftTitle) extra.leftTitle = q.leftTitle;
+    if (q.rightTitle) extra.rightTitle = q.rightTitle;
+    if (q.slotPlaceholder) extra.slotPlaceholder = q.slotPlaceholder;
+    if (Array.isArray(q.targets) && q.targets.length > 0) extra.targets = q.targets;
+    if (Array.isArray(q.extraHitTargets) && q.extraHitTargets.length > 0) extra.extraHitTargets = q.extraHitTargets;
+    if (q.target && typeof q.target === 'object') extra.origTarget = JSON.parse(JSON.stringify(q.target));
 
     const multiAns = Array.isArray(q.answers) ? q.answers.slice() : (Array.isArray(q.answer) ? q.answer.slice() : [0]);
 
@@ -3909,8 +4303,10 @@
         ${imgUrl ? `
           <div style="text-align:center;">
             <div class="pos-editor-stage" id="posEditorStage">
-              <img src="${escapeHTML(imgUrl)}" alt="Ảnh chọn vị trí">
-              <div class="pos-target-box" id="posTargetBox" style="left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%;"></div>
+              <img src="${escapeHTML(imgUrl)}" alt="Ảnh chọn vị trí" id="posEditorImg">
+              <div class="pos-editor-overlay" id="posEditorOverlay">
+                <div class="pos-target-box" id="posTargetBox" style="left:${t.x}%;top:${t.y}%;width:${t.w}%;height:${t.h}%;"></div>
+              </div>
             </div>
           </div>
         ` : `<p class="helper-text">Hãy nhập đường dẫn ảnh ở ô "Ảnh minh họa / mockup" phía trên (VD: <code>assets/img/LV1_OT1/15.png</code>) để vẽ vùng chọn trực quan.</p>`}
@@ -3940,10 +4336,33 @@
       });
 
       const stage = document.getElementById('posEditorStage');
-      if (stage) {
+      const stageImg = document.getElementById('posEditorImg');
+      const stageOverlay = document.getElementById('posEditorOverlay');
+      if (stage && stageImg) {
+        const syncEditorOverlay = () => {
+          if (!stageOverlay) return;
+          const cs = window.getComputedStyle(stageImg);
+          const w = parseFloat(cs.width) || stageImg.offsetWidth;
+          const h = parseFloat(cs.height) || stageImg.offsetHeight;
+          if (w > 0 && h > 0) {
+            stageOverlay.style.left = stageImg.offsetLeft + 'px';
+            stageOverlay.style.top = stageImg.offsetTop + 'px';
+            stageOverlay.style.width = w + 'px';
+            stageOverlay.style.height = h + 'px';
+          }
+        };
+        if (stageImg.complete && stageImg.naturalWidth > 0) syncEditorOverlay();
+        stageImg.addEventListener('load', syncEditorOverlay);
+        if (typeof ResizeObserver === 'function') {
+          const ro = new ResizeObserver(syncEditorOverlay);
+          ro.observe(stageImg);
+        }
+        requestAnimationFrame(syncEditorOverlay);
+
         let dragStart = null;
         const getPct = e => {
-          const rect = stage.getBoundingClientRect();
+          const rect = stageImg.getBoundingClientRect();
+          if (!rect.width || !rect.height) return { x: 0, y: 0 };
           return {
             x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
             y: Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
@@ -4051,6 +4470,10 @@
       built.left = left;
       built.right = right;
       built.correctMap = left.map((_, i) => Math.max(0, Math.min(right.length - 1, Number(d.correctMap[i]) || 0)));
+      if (d.extra.keepRightOrder) built.keepRightOrder = true;
+      if (d.extra.leftTitle) built.leftTitle = d.extra.leftTitle;
+      if (d.extra.rightTitle) built.rightTitle = d.extra.rightTitle;
+      if (d.extra.slotPlaceholder) built.slotPlaceholder = d.extra.slotPlaceholder;
     } else if (type === 'position') {
       if (!mockup && !built.image) {
         errEl.textContent = 'Câu hỏi chọn vị trí cần đường dẫn ảnh minh họa (mockup).';
@@ -4062,6 +4485,11 @@
         w: Math.max(1, Number(d.target.w) || 10),
         h: Math.max(1, Number(d.target.h) || 10)
       };
+      // Giữ lại vùng đáp án phụ (nếu có) khi không thay đổi target chính
+      const ot = d.extra.origTarget;
+      const targetUnchanged = ot && ot.x === built.target.x && ot.y === built.target.y && ot.w === built.target.w && ot.h === built.target.h;
+      if (targetUnchanged && Array.isArray(d.extra.targets)) built.targets = d.extra.targets;
+      if (targetUnchanged && Array.isArray(d.extra.extraHitTargets)) built.extraHitTargets = d.extra.extraHitTargets;
     }
 
     if (editIdx >= 0 && lesson.questions[editIdx]) {
@@ -4076,7 +4504,7 @@
     closeModal('questionModal');
   }
 
-  function exportLessonsManifestJS() {
+  function buildLessonsManifestJSContent() {
     const merged = getMergedManifest();
     const clean = {};
     Object.keys(merged)
@@ -4094,9 +4522,42 @@
           available: !!m.available
         };
       });
-    const output = `window.LESSONS_MANIFEST = ${JSON.stringify(clean, null, 2)};\n`;
-    triggerDownload('lessons-manifest.js', output, 'application/javascript;charset=utf-8');
-    showToast('Đã xuất tệp lessons-manifest.js — chép đè vào thư mục data/ để đồng bộ danh mục bộ đề.', 'success');
+    return `window.LESSONS_MANIFEST = ${JSON.stringify(clean, null, 2)};\n`;
+  }
+
+  function buildLessonJSContent(lesson) {
+    return `window.QUIZ_LESSON_DATA = ${JSON.stringify(lesson, null, 2)};\n`;
+  }
+
+  async function saveTextFileLocally(filename, content, mimeType) {
+    if (typeof window.showSaveFilePicker === 'function') {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: filename,
+          types: [{ description: 'JavaScript File', accept: { 'application/javascript': ['.js'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        return { savedDirectly: true, name: handle.name || filename };
+      } catch (err) {
+        if (err && err.name === 'AbortError') return { aborted: true };
+      }
+    }
+    triggerDownload(filename, content, mimeType || 'application/javascript;charset=utf-8');
+    return { savedDirectly: false, name: filename };
+  }
+
+  async function exportLessonsManifestJS() {
+    const output = buildLessonsManifestJSContent();
+    const res = await saveTextFileLocally('lessons-manifest.js', output, 'application/javascript;charset=utf-8');
+    if (res.aborted) return;
+    showToast(
+      res.savedDirectly
+        ? `Đã ghi trực tiếp tệp "${res.name}"! (Hãy push lên GitHub hoặc dùng nút "Lưu lên GitHub".)`
+        : 'Đã xuất tệp lessons-manifest.js — chép đè vào thư mục data/ để đồng bộ danh mục bộ đề.',
+      'success'
+    );
   }
 
   function updateCreateLessonPreview() {
@@ -4237,13 +4698,101 @@
     showToast(`Đã tạo bộ đề mới ${lessonId.toUpperCase()} (${initialQuestions.length} câu hỏi).`, 'success');
   }
 
-  function exportCurrentLessonJS() {
+  async function exportCurrentLessonJS() {
     const lesson = appState.currentLesson;
     if (!lesson) return;
-    const output = `window.QUIZ_LESSON_DATA = ${JSON.stringify(lesson, null, 2)};\n`;
+    const output = buildLessonJSContent(lesson);
     const filename = `${lesson.id}.js`;
-    triggerDownload(filename, output, 'application/javascript;charset=utf-8');
-    showToast(`Đã xuất tệp ${filename} — chép đè vào thư mục data/ để áp dụng vĩnh viễn.`, 'success');
+    const res = await saveTextFileLocally(filename, output, 'application/javascript;charset=utf-8');
+    if (res.aborted) return;
+    showToast(
+      res.savedDirectly
+        ? `Đã ghi trực tiếp tệp "${res.name}"!`
+        : `Đã xuất tệp ${filename} — chép đè vào thư mục data/ để áp dụng vĩnh viễn.`,
+      'success'
+    );
+  }
+
+  async function publishCurrentLessonToGithub(opts) {
+    const options = opts || {};
+    const lesson = appState.currentLesson;
+    if (!lesson) return false;
+    if (appState.isPublishingGithub) {
+      if (!options.silentPrompt) showToast('Đang có tiến trình đẩy dữ liệu lên GitHub, vui lòng đợi vài giây...', 'info');
+      return false;
+    }
+    if (!isGithubConfigured()) {
+      if (!options.silentPrompt) {
+        showToast('Chưa cấu hình GitHub Token. Hãy nhập thông tin kho GitHub trong Cài đặt kết nối.', 'warning');
+        openSettingsModal(true);
+      }
+      return false;
+    }
+
+    const btn = document.getElementById('btnPublishLessonGithub');
+    const lbl = document.getElementById('btnPublishLessonGithubLabel');
+    const prevLabel = lbl ? lbl.textContent : 'Lưu lên GitHub';
+    appState.isPublishingGithub = true;
+    if (btn) btn.disabled = true;
+    if (lbl) lbl.textContent = 'Đang đẩy lên GitHub...';
+
+    try {
+      const lessonPath = `data/${lesson.id}.js`;
+      const lessonContent = buildLessonJSContent(lesson);
+      const lessonMsg = `Admin: cập nhật ${lessonPath} (${lesson.questions.length} câu)`;
+      const res = await githubUpsertFile(appState.github, lessonPath, lessonContent, lessonMsg);
+
+      const baseManifest = window.LESSONS_MANIFEST || {};
+      const needManifest = isCustomLesson(lesson.id) ||
+        Object.keys(loadCustomManifest()).length > 0 ||
+        (!baseManifest[lesson.id] || (!baseManifest[lesson.id].available && lesson.questions.length > 0));
+
+      let withManifest = false;
+      let finalCommitUrl = res.commitUrl;
+      if (needManifest) {
+        if (lbl) lbl.textContent = 'Đang cập nhật manifest...';
+        const manifestContent = buildLessonsManifestJSContent();
+        const mRes = await githubUpsertFile(
+          appState.github,
+          'data/lessons-manifest.js',
+          manifestContent,
+          `Admin: cập nhật data/lessons-manifest.js (${lesson.id})`
+        );
+        withManifest = true;
+        if (mRes && mRes.commitUrl) finalCommitUrl = mRes.commitUrl;
+        // Cập nhật manifest runtime trong phiên hiện tại
+        const merged = getMergedManifest();
+        if (window.LESSONS_MANIFEST && merged[lesson.id]) {
+          window.LESSONS_MANIFEST[lesson.id] = {
+            level: merged[lesson.id].level,
+            code: merged[lesson.id].code,
+            name: merged[lesson.id].name,
+            available: true
+          };
+        }
+      }
+
+      appState.publishedState.lessons[lesson.id] = {
+        at: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+        commitUrl: finalCommitUrl,
+        sha: res.sha,
+        withManifest
+      };
+      renderLessonEditorUI();
+      updateGlobalSyncBadge();
+      showToast(
+        `Đã đẩy ${lessonPath}${withManifest ? ' + lessons-manifest.js' : ''} lên GitHub! GitHub Pages sẽ cập nhật sau ~30–60 giây.`,
+        'success'
+      );
+      return true;
+    } catch (err) {
+      showToast(err && err.message ? err.message : `Đẩy data/${lesson.id}.js lên GitHub thất bại.`, 'error');
+      return false;
+    } finally {
+      appState.isPublishingGithub = false;
+      if (btn) btn.disabled = false;
+      if (lbl) lbl.textContent = prevLabel;
+    }
   }
 
   /* =========================================================
@@ -4510,7 +5059,7 @@
       errEl.textContent = '';
       openConfirm(
         'Khôi phục mật khẩu mặc định',
-        'Đưa mật khẩu trang quản trị về mặc định (admin123)?',
+        'Đưa mật khẩu trang quản trị về mặc định?',
         () => {
           saveSettings({ pinHash: getDefaultPinHash(), isCustomPin: false });
           closeModal('changePasswordModal');
@@ -4540,21 +5089,70 @@
       }
     });
 
-    // Settings modal
-    document.getElementById('btnOpenSettings').addEventListener('click', () => {
-      document.getElementById('setSheetId').value = appState.settings.sheetId || DEFAULT_SHEET_ID;
-      document.getElementById('setSheetName').value = appState.settings.sheetName || '';
-      updateAuthHintUI();
-      openModal('settingsModal');
+    // Settings modal & GitHub config
+    updateGithubStatusUI();
+    document.getElementById('btnOpenSettings').addEventListener('click', () => openSettingsModal(false));
+    const ghPill = document.getElementById('githubStatusPill');
+    if (ghPill) ghPill.addEventListener('click', () => openSettingsModal(true));
+
+    document.getElementById('btnTestGithubConn').addEventListener('click', async () => {
+      const btn = document.getElementById('btnTestGithubConn');
+      const statusBox = document.getElementById('ghTestStatus');
+      const cfg = {
+        owner: document.getElementById('setGhOwner').value.trim(),
+        repo: document.getElementById('setGhRepo').value.trim(),
+        branch: document.getElementById('setGhBranch').value.trim() || 'main',
+        token: document.getElementById('setGhToken').value.trim()
+      };
+      btn.disabled = true;
+      statusBox.className = 'gh-test-status loading';
+      statusBox.textContent = 'Đang kiểm tra kết nối tới GitHub...';
+      try {
+        const info = await testGithubConnection(cfg);
+        statusBox.className = 'gh-test-status ok';
+        statusBox.textContent = `Kết nối thành công tới ${info.fullName} (nhánh ${info.branch})! Hãy bấm "Lưu cài đặt" để hoàn tất.`;
+      } catch (err) {
+        statusBox.className = 'gh-test-status error';
+        statusBox.textContent = (err && err.message) ? err.message : 'Kiểm tra kết nối thất bại.';
+      } finally {
+        btn.disabled = false;
+      }
     });
+
+    document.getElementById('btnClearGithubToken').addEventListener('click', () => {
+      document.getElementById('setGhToken').value = '';
+      document.getElementById('setGhAutoPublish').checked = false;
+      saveGithubConfig({ token: '', autoPublish: false });
+      const statusBox = document.getElementById('ghTestStatus');
+      if (statusBox) {
+        statusBox.className = 'gh-test-status hidden';
+        statusBox.textContent = '';
+      }
+      showToast('Đã xóa GitHub Token khỏi trình duyệt này.', 'info');
+    });
+
     document.getElementById('settingsForm').addEventListener('submit', e => {
       e.preventDefault();
       const sheetId = document.getElementById('setSheetId').value.trim() || DEFAULT_SHEET_ID;
       const sheetName = document.getElementById('setSheetName').value.trim();
       saveSettings({ sheetId, sheetName });
+
+      const defaults = detectDefaultGithubConfig();
+      const ghOwner = document.getElementById('setGhOwner').value.trim() || defaults.owner;
+      const ghRepo = document.getElementById('setGhRepo').value.trim() || defaults.repo;
+      const ghBranch = document.getElementById('setGhBranch').value.trim() || 'main';
+      const ghToken = document.getElementById('setGhToken').value.trim();
+      const ghAutoPublish = document.getElementById('setGhAutoPublish').checked;
+      saveGithubConfig({ owner: ghOwner, repo: ghRepo, branch: ghBranch, token: ghToken, autoPublish: ghAutoPublish });
+
       populateSheetSelectDropdown();
       closeModal('settingsModal');
-      showToast('Đã lưu cài đặt kết nối. Bấm "Đồng bộ Google Sheets" để tải dữ liệu mới.', 'success');
+      showToast(
+        ghToken
+          ? `Đã lưu cài đặt (kết nối GitHub: ${ghOwner}/${ghRepo}).`
+          : 'Đã lưu cài đặt kết nối. Bấm "Đồng bộ Google Sheets" để tải dữ liệu mới.',
+        'success'
+      );
     });
 
     // ===== EVENTS: REPORTS =====
@@ -4873,6 +5471,8 @@
         'success'
       );
     });
+    document.getElementById('btnPublishLessonGithub').addEventListener('click', () => publishCurrentLessonToGithub({ silentPrompt: false }));
+    document.getElementById('btnPublishStudentsGithub').addEventListener('click', () => publishStudentsToGithub({ silentPrompt: false }));
     document.getElementById('btnExportLessonJs').addEventListener('click', exportCurrentLessonJS);
     document.getElementById('btnRevertLesson').addEventListener('click', () => {
       const lid = appState.currentLessonId;
